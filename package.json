@@ -10,6 +10,7 @@
     "db:reset": "supabase db reset",
     "db:seed-users": "docker exec -i supabase_db_INTERNSHIP_PROJECT psql -U postgres -d postgres -f - < scripts/create_test_users.sql",
     "test:phase1": "powershell -Command \"Get-Content scripts/verify_phase1.sql | docker exec -i supabase_db_INTERNSHIP_PROJECT psql -U postgres -d postgres\"",
+    "test:phase2": "powershell -Command \"Get-Content scripts/verify_phase2.sql | docker exec -i supabase_db_INTERNSHIP_PROJECT psql -U postgres -d postgres\"",
     "test:rls": "powershell -Command \"Get-Content scripts/verify_rls.sql | docker exec -i supabase_db_INTERNSHIP_PROJECT psql -U postgres -d postgres\""
   },
   "keywords": [
