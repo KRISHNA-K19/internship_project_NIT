@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+build/
+dist/
+.DS_Store
+*.pem
+.env*.local
+.env
+supabase/.temp/
+.vscode/
+.idea/

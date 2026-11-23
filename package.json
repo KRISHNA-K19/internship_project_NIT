@@ -1,0 +1,26 @@
+{
+  "name": "vibevault-order-to-audit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Order-to-Audit System for Small South Indian Food Manufacturer (CDI NIT Trichy Internship)",
+  "scripts": {
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:status": "supabase status",
+    "db:reset": "supabase db reset",
+    "db:seed-users": "docker exec -i supabase_db_INTERNSHIP_PROJECT psql -U postgres -d postgres -f - < scripts/create_test_users.sql",
+    "test:phase1": "powershell -Command \"Get-Content scripts/verify_phase1.sql | docker exec -i supabase_db_INTERNSHIP_PROJECT psql -U postgres -d postgres\"",
+    "test:rls": "powershell -Command \"Get-Content scripts/verify_rls.sql | docker exec -i supabase_db_INTERNSHIP_PROJECT psql -U postgres -d postgres\""
+  },
+  "keywords": [
+    "order-to-audit",
+    "food-manufacturing",
+    "bom",
+    "gst",
+    "supabase",
+    "postgresql",
+    "nextjs"
+  ],
+  "author": "Krishna K",
+  "license": "UNLICENSED"
+}
