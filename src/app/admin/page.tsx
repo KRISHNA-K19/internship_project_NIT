@@ -285,7 +285,7 @@ export default function AdminPage() {
                             </span>
                           )}
                           {ord.status === 'APPROVED' && (
-                            <span className="text-indigo-700 font-semibold">Stock Reserved (150 pkts)</span>
+                            <span className="text-indigo-700 font-semibold">Stock Reserved ({orderedQty} pkts)</span>
                           )}
                           {ord.status === 'DISPATCHED' && (
                             <span className="text-gray-500">Dispatched from stock</span>

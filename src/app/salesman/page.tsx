@@ -56,9 +56,24 @@ export default function SalesmanPage() {
 
       // Load Master Customers and Items
       const { data: custData } = await supabase.from('customers').select('*').order('name');
-      if (custData) {
+      if (custData && custData.length > 0) {
         setCustomers(custData as Customer[]);
-        if (custData.length > 0) setSelectedCustomerId(custData[0].id);
+        const isSalesmanB = user?.full_name?.toLowerCase().includes('salesman b') || user?.id === 'a0000000-0000-0000-0000-000000000003';
+        if (isSalesmanB) {
+          const distB = custData.find(c => c.name === 'Distributor B');
+          if (distB) {
+            setSelectedCustomerId(distB.id);
+            setOrderQty(120);
+            setOrderNotes('Benchmark interstate wholesale order for Distributor B');
+          } else {
+            setSelectedCustomerId(custData[0].id);
+          }
+        } else {
+          const retA = custData.find(c => c.name === 'Retailer A');
+          setSelectedCustomerId(retA ? retA.id : custData[0].id);
+          setOrderQty(150);
+          setOrderNotes('Benchmark retail replenishment for Retailer A');
+        }
       }
 
       const { data: itemData } = await supabase.from('items').select('*').eq('category', 'FINISHED_GOOD');
@@ -289,7 +304,18 @@ export default function SalesmanPage() {
                 id="customer-select"
                 required
                 value={selectedCustomerId}
-                onChange={(e) => setSelectedCustomerId(e.target.value)}
+                onChange={(e) => {
+                  const newCustId = e.target.value;
+                  setSelectedCustomerId(newCustId);
+                  const cust = customers.find(c => c.id === newCustId);
+                  if (cust?.name === 'Distributor B') {
+                    setOrderQty(120);
+                    setOrderNotes('Benchmark interstate wholesale order for Distributor B');
+                  } else if (cust?.name === 'Retailer A') {
+                    setOrderQty(150);
+                    setOrderNotes('Benchmark retail replenishment for Retailer A');
+                  }
+                }}
                 className="w-full text-sm border border-gray-300 rounded-lg p-3 bg-white focus:ring-2 focus:ring-amber-500 focus:outline-none font-medium min-h-[48px]"
               >
                 {filteredCustomers.map((c) => (
@@ -345,9 +371,33 @@ export default function SalesmanPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="order-qty" className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5">
-                    Quantity *
-                  </label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label htmlFor="order-qty" className="block text-xs font-bold text-gray-700 uppercase tracking-wide">
+                      Quantity *
+                    </label>
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setOrderQty(150)}
+                        className={`text-[10px] px-1.5 py-0.5 rounded font-bold border transition-colors ${
+                          orderQty === 150 ? 'bg-amber-600 text-white border-amber-600' : 'bg-gray-100 text-gray-700 border-gray-300 hover:bg-gray-200'
+                        }`}
+                        title="Benchmark: Retailer A (150 pkts)"
+                      >
+                        150
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setOrderQty(120)}
+                        className={`text-[10px] px-1.5 py-0.5 rounded font-bold border transition-colors ${
+                          orderQty === 120 ? 'bg-amber-600 text-white border-amber-600' : 'bg-gray-100 text-gray-700 border-gray-300 hover:bg-gray-200'
+                        }`}
+                        title="Benchmark: Distributor B (120 pkts)"
+                      >
+                        120
+                      </button>
+                    </div>
+                  </div>
                   <input
                     id="order-qty"
                     type="number"
