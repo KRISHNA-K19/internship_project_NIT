@@ -34,15 +34,39 @@ DELETE FROM public.user_profiles;
 -- Password for all test users is: 'Password123!'
 INSERT INTO auth.users (
     id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
-    raw_app_meta_data, raw_user_meta_data, is_super_admin, created_at, updated_at
+    raw_app_meta_data, raw_user_meta_data, is_super_admin, created_at, updated_at,
+    confirmation_token, recovery_token, email_change_token_new, email_change, phone_change, reauthentication_token
 ) VALUES
-('a0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'admin@vibevault.local', crypt('Password123!', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"full_name":"Factory Admin"}', false, NOW(), NOW()),
-('a0000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'salesman_a@vibevault.local', crypt('Password123!', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"full_name":"Salesman A (Tamil Nadu)"}', false, NOW(), NOW()),
-('a0000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'salesman_b@vibevault.local', crypt('Password123!', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"full_name":"Salesman B (Karnataka)"}', false, NOW(), NOW()),
-('a0000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'supervisor@vibevault.local', crypt('Password123!', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"full_name":"Production Supervisor"}', false, NOW(), NOW()),
-('a0000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'accountant@vibevault.local', crypt('Password123!', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"full_name":"Auditor & Accountant"}', false, NOW(), NOW()),
-('a0000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'owner@vibevault.local', crypt('Password123!', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"full_name":"Managing Director (Owner)"}', false, NOW(), NOW())
-ON CONFLICT (id) DO UPDATE SET encrypted_password = crypt('Password123!', gen_salt('bf'));
+('a0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'admin@vibevault.local', crypt('Password123!', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"full_name":"Factory Admin"}', false, NOW(), NOW(), '', '', '', '', '', ''),
+('a0000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'salesman_a@vibevault.local', crypt('Password123!', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"full_name":"Salesman A (Tamil Nadu)"}', false, NOW(), NOW(), '', '', '', '', '', ''),
+('a0000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'salesman_b@vibevault.local', crypt('Password123!', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"full_name":"Salesman B (Karnataka)"}', false, NOW(), NOW(), '', '', '', '', '', ''),
+('a0000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'supervisor@vibevault.local', crypt('Password123!', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"full_name":"Production Supervisor"}', false, NOW(), NOW(), '', '', '', '', '', ''),
+('a0000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'accountant@vibevault.local', crypt('Password123!', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"full_name":"Auditor & Accountant"}', false, NOW(), NOW(), '', '', '', '', '', ''),
+('a0000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'owner@vibevault.local', crypt('Password123!', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"full_name":"Managing Director (Owner)"}', false, NOW(), NOW(), '', '', '', '', '', '')
+ON CONFLICT (id) DO UPDATE SET 
+    encrypted_password = crypt('Password123!', gen_salt('bf')),
+    email_confirmed_at = NOW(),
+    confirmation_token = '',
+    recovery_token = '',
+    email_change_token_new = '',
+    email_change = '',
+    phone_change = '',
+    reauthentication_token = '',
+    updated_at = NOW();
+
+-- Insert corresponding GoTrue email identities
+INSERT INTO auth.identities (id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at)
+SELECT 
+    id, 
+    id, 
+    jsonb_build_object('sub', id::text, 'email', email), 
+    'email', 
+    id::text, 
+    NOW(), 
+    NOW(), 
+    NOW()
+FROM auth.users
+ON CONFLICT (provider_id, provider) DO UPDATE SET updated_at = NOW();
 
 -- User Profiles
 INSERT INTO public.user_profiles (id, email, full_name, role, phone) VALUES

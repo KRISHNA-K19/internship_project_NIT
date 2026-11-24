@@ -4,15 +4,19 @@
   "private": true,
   "description": "Order-to-Audit System for Small South Indian Food Manufacturer (CDI NIT Trichy Internship)",
   "scripts": {
-    "db:start": "supabase start",
-    "db:stop": "supabase stop",
-    "db:status": "supabase status",
-    "db:reset": "supabase db reset",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "db:start": "npx supabase start",
+    "db:stop": "npx supabase stop",
+    "db:status": "npx supabase status",
+    "db:reset": "npx supabase db reset",
     "db:seed-users": "docker exec -i supabase_db_INTERNSHIP_PROJECT psql -U postgres -d postgres -f - < scripts/create_test_users.sql",
     "test:phase1": "powershell -Command \"Get-Content scripts/verify_phase1.sql | docker exec -i supabase_db_INTERNSHIP_PROJECT psql -U postgres -d postgres\"",
     "test:phase2": "powershell -Command \"Get-Content scripts/verify_phase2.sql | docker exec -i supabase_db_INTERNSHIP_PROJECT psql -U postgres -d postgres\"",
     "test:phase3": "powershell -Command \"Get-Content scripts/verify_phase3.sql | docker exec -i supabase_db_INTERNSHIP_PROJECT psql -U postgres -d postgres\"",
     "test:audit": "powershell -Command \"Get-Content scripts/verify_phase4_audit.sql | docker exec -i supabase_db_INTERNSHIP_PROJECT psql -U postgres -d postgres\"",
+    "test:walkthrough": "node scripts/verify_ui_e2e_walkthrough.mjs",
     "test:rls": "powershell -Command \"Get-Content scripts/verify_rls.sql | docker exec -i supabase_db_INTERNSHIP_PROJECT psql -U postgres -d postgres\"",
     "test:all": "npm run db:reset && npm run test:phase1 && npm run test:rls && npm run db:reset && npm run test:phase2 && npm run db:reset && npm run test:phase3 && npm run db:reset && npm run test:audit"
   },
@@ -26,5 +30,23 @@
     "nextjs"
   ],
   "author": "Krishna K",
-  "license": "UNLICENSED"
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.79.0",
+    "next": "^14.2.24",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tailwind-merge": "^3.7.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.4.5"
+  }
 }

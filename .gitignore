@@ -10,3 +10,4 @@ dist/
 supabase/.temp/
 .vscode/
 .idea/
+*.tsbuildinfo

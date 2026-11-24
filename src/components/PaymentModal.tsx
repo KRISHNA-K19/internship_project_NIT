@@ -1,0 +1,205 @@
+'use client';
+
+import React, { useState } from 'react';
+import { SalesInvoice, PaymentMode } from '../lib/types';
+import { supabase } from '../lib/supabaseClient';
+import { formatPaiseToRupees, rupeesToPaise } from '../lib/currency';
+import { X, CreditCard, AlertCircle } from 'lucide-react';
+
+interface PaymentModalProps {
+  invoice: SalesInvoice | null;
+  customerId?: string;
+  customerName?: string;
+  onClose: () => void;
+  onSuccess: () => void;
+}
+
+export function PaymentModal({ invoice, customerId, customerName, onClose, onSuccess }: PaymentModalProps) {
+  const targetCustomerId = invoice?.customer_id || customerId;
+  const targetCustomerName = invoice?.customer?.name || customerName || 'Customer';
+
+  const [amountRupees, setAmountRupees] = useState<string>(
+    invoice ? (invoice.total_amount_paisa / 100).toFixed(2) : ''
+  );
+  const [paymentDate, setPaymentDate] = useState<string>(
+    new Date().toISOString().split('T')[0]
+  );
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>('NEFT');
+  const [referenceNo, setReferenceNo] = useState<string>('');
+  const [loading, setLoading] = useState<boolean>(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  if (!targetCustomerId) return null;
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMsg(null);
+
+    const amountPaisa = rupeesToPaise(amountRupees);
+    if (amountPaisa <= BigInt(0)) {
+      setErrorMsg('Payment amount must be greater than zero.');
+      return;
+    }
+    if (!referenceNo.trim()) {
+      setErrorMsg('Transaction reference number (UTR / Cheque / Ref) is required for audit trail.');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const { data, error } = await supabase.rpc('rpc_record_customer_payment', {
+        p_customer_id: targetCustomerId,
+        p_invoice_id: invoice?.id || null,
+        p_payment_date: paymentDate,
+        p_amount_paisa: Number(amountPaisa),
+        p_payment_mode: paymentMode,
+        p_reference_no: referenceNo.trim(),
+      });
+
+      if (error) {
+        throw error;
+      }
+
+      onSuccess();
+      onClose();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to record payment');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-white rounded-xl shadow-xl max-w-md w-full overflow-hidden">
+        
+        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 bg-gray-50">
+          <div className="flex items-center gap-2">
+            <CreditCard className="h-5 w-5 text-emerald-600" />
+            <h3 className="font-bold text-gray-900">Record Customer Payment</h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-200"
+            aria-label="Close payment modal"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {errorMsg && (
+            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Customer</label>
+            <div className="text-sm font-bold text-gray-900 bg-gray-50 p-2.5 rounded-lg border border-gray-200">
+              {targetCustomerName}
+            </div>
+          </div>
+
+          {invoice && (
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">Allocated Invoice</label>
+              <div className="text-xs text-gray-700 bg-gray-50 p-2.5 rounded-lg border border-gray-200 flex justify-between">
+                <span>{invoice.invoice_no} ({invoice.invoice_date})</span>
+                <span className="font-bold font-mono">{formatPaiseToRupees(invoice.total_amount_paisa)}</span>
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="pay-amount" className="block text-xs font-semibold text-gray-700 mb-1">
+                Amount (₹) *
+              </label>
+              <input
+                id="pay-amount"
+                type="number"
+                step="0.01"
+                min="0.01"
+                required
+                value={amountRupees}
+                onChange={(e) => setAmountRupees(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                placeholder="7875.00"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="pay-date" className="block text-xs font-semibold text-gray-700 mb-1">
+                Payment Date *
+              </label>
+              <input
+                id="pay-date"
+                type="date"
+                required
+                value={paymentDate}
+                onChange={(e) => setPaymentDate(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="pay-mode" className="block text-xs font-semibold text-gray-700 mb-1">
+                Payment Mode *
+              </label>
+              <select
+                id="pay-mode"
+                value={paymentMode}
+                onChange={(e) => setPaymentMode(e.target.value as PaymentMode)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+              >
+                <option value="NEFT">NEFT / RTGS</option>
+                <option value="UPI">UPI</option>
+                <option value="CHEQUE">Cheque</option>
+                <option value="CASH">Cash</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="pay-ref" className="block text-xs font-semibold text-gray-700 mb-1">
+                UTR / Reference No *
+              </label>
+              <input
+                id="pay-ref"
+                type="text"
+                required
+                value={referenceNo}
+                onChange={(e) => setReferenceNo(e.target.value)}
+                placeholder="e.g. UTR-2026-001"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-gray-200 flex items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={loading}
+              className="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-5 py-2 bg-emerald-600 text-white rounded-lg text-sm font-semibold hover:bg-emerald-700 disabled:opacity-50"
+            >
+              {loading ? 'Recording...' : 'Record Payment'}
+            </button>
+          </div>
+        </form>
+
+      </div>
+    </div>
+  );
+}
