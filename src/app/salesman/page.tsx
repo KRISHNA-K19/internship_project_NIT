@@ -194,18 +194,18 @@ export default function SalesmanPage() {
       });
 
       if (error) {
-        // Fallback to offline store on network error
-        saveOfflineOrder(orderPayload);
-        setOfflineOrders(getOfflineOrders());
-        setSubmitSuccess(`Network issue. Order queued locally to retry: ${error.message}`);
+        setSubmitSuccess(null);
+        alert(`Order Submission Failed: ${error.message}`);
       } else {
         setSubmitSuccess(`Order ${data.order_no} submitted successfully! Status: ${data.status}`);
+        clearSyncedOrders();
+        setOfflineOrders(getOfflineOrders());
         await loadSalesmanOrders();
       }
     } catch (err: any) {
       saveOfflineOrder(orderPayload);
       setOfflineOrders(getOfflineOrders());
-      setSubmitSuccess('Saved to offline storage due to network timeout.');
+      setSubmitSuccess('Offline mode active. Order queued locally and will sync when reconnected.');
     } finally {
       setSubmitting(false);
     }
@@ -479,13 +479,28 @@ export default function SalesmanPage() {
               <h3 className="font-bold text-gray-900 text-sm flex items-center gap-2">
                 <WifiOff className="h-4 w-4 text-amber-600" /> Local Offline Queue ({offlineOrders.length})
               </h3>
-              <button
-                type="button"
-                onClick={clearSyncedOrders}
-                className="text-xs text-gray-500 hover:text-gray-800 underline"
-              >
-                Clear Synced
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    localStorage.removeItem('vibevault_offline_orders_v1');
+                    setOfflineOrders([]);
+                  }}
+                  className="text-xs text-rose-600 hover:text-rose-800 underline"
+                >
+                  Clear Queue
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearSyncedOrders();
+                    setOfflineOrders(getOfflineOrders());
+                  }}
+                  className="text-xs text-gray-500 hover:text-gray-800 underline"
+                >
+                  Clear Synced
+                </button>
+              </div>
             </div>
             
             <div className="divide-y divide-gray-100 text-xs">
@@ -545,9 +560,9 @@ export default function SalesmanPage() {
                     <div className="flex items-center gap-2">
                       <span className="font-mono font-bold text-gray-900 text-sm">{ord.order_no}</span>
                       <StatusBadge status={ord.status} />
-                      {ord.shortage_quantity > 0 && (
+                      {((ord.shortage_qty ?? ord.shortage_quantity ?? 0) > 0) && (
                         <span className="text-[11px] bg-rose-100 text-rose-800 font-bold px-2 py-0.5 rounded">
-                          Shortage: {Number(ord.shortage_quantity).toFixed(0)} pkts
+                          Shortage: {Number(ord.shortage_qty ?? ord.shortage_quantity ?? 0).toFixed(0)} pkts
                         </span>
                       )}
                     </div>
@@ -566,7 +581,7 @@ export default function SalesmanPage() {
                         {formatPaiseToRupees(ord.grand_total_paisa)}
                       </span>
                       <span className="text-[11px] text-gray-500 font-mono">
-                        Taxable: {formatPaiseToRupees(ord.taxable_amount_paisa)}
+                        Taxable: {formatPaiseToRupees(ord.total_taxable_paisa || ord.taxable_amount_paisa || 0)}
                       </span>
                     </div>
                   </div>

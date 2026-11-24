@@ -25,9 +25,9 @@ export default function AccountantPage() {
   const [activeTab, setActiveTab] = useState<ReportTab>('SALES');
   const [loading, setLoading] = useState<boolean>(true);
   
-  // Date filters
-  const [startDate, setStartDate] = useState<string>('2024-04-01');
-  const [endDate, setEndDate] = useState<string>('2024-04-30');
+  // Date filters (covers historical benchmark 2024 through current year)
+  const [startDate, setStartDate] = useState<string>('2024-01-01');
+  const [endDate, setEndDate] = useState<string>('2026-12-31');
 
   // Report datasets
   const [salesRegister, setSalesRegister] = useState<any[]>([]);
@@ -46,30 +46,42 @@ export default function AccountantPage() {
     setLoading(true);
 
     // 1. Sales Register
-    const { data: sData } = await supabase.from('view_sales_register_ist').select('*');
+    let sQuery = supabase.from('view_sales_register_ist').select('*');
+    if (startDate) sQuery = sQuery.gte('invoice_date', startDate);
+    if (endDate) sQuery = sQuery.lte('invoice_date', endDate);
+    const { data: sData } = await sQuery.order('invoice_date', { ascending: false });
     if (sData) setSalesRegister(sData);
 
     // 2. Purchase Register
-    const { data: pData } = await supabase.from('view_purchase_register_ist').select('*');
+    let pQuery = supabase.from('view_purchase_register_ist').select('*');
+    if (startDate) pQuery = pQuery.gte('invoice_date', startDate);
+    if (endDate) pQuery = pQuery.lte('invoice_date', endDate);
+    const { data: pData } = await pQuery.order('invoice_date', { ascending: false });
     if (pData) setPurchaseRegister(pData);
 
     // 3. Stock Summary & Ledger
-    const { data: sumData } = await supabase.from('view_stock_summary').select('*');
+    const { data: sumData } = await supabase.from('view_stock_summary').select('*').order('item_code');
     if (sumData) setStockSummary(sumData);
 
-    const { data: ledData } = await supabase.from('view_stock_ledger_ist').select('*');
+    const { data: ledData } = await supabase.from('view_stock_ledger_ist').select('*').order('movement_timestamp_ist', { ascending: false });
     if (ledData) setStockLedger(ledData);
 
     // 4. Production Performance
-    const { data: prData } = await supabase.from('view_production_performance_ist').select('*');
+    let prQuery = supabase.from('view_production_performance_ist').select('*');
+    if (startDate) prQuery = prQuery.gte('run_date', startDate);
+    if (endDate) prQuery = prQuery.lte('run_date', endDate);
+    const { data: prData } = await prQuery.order('run_date', { ascending: false });
     if (prData) setProdPerf(prData);
 
     // 5. Receivables Ageing
-    const { data: recData } = await supabase.from('view_customer_receivables_aging').select('*');
+    const { data: recData } = await supabase.from('view_customer_receivables_aging').select('*').order('customer_name');
     if (recData) setReceivables(recData);
 
     // 6. Payment Collections
-    const { data: colData } = await supabase.from('view_payment_collections_ist').select('*');
+    let colQuery = supabase.from('view_payment_collections_ist').select('*');
+    if (startDate) colQuery = colQuery.gte('payment_date', startDate);
+    if (endDate) colQuery = colQuery.lte('payment_date', endDate);
+    const { data: colData } = await colQuery.order('payment_date', { ascending: false });
     if (colData) setCollections(colData);
 
     setLoading(false);
@@ -238,7 +250,7 @@ export default function AccountantPage() {
                         <td className="py-3 px-4 text-gray-600">{s.invoice_date}</td>
                         <td className="py-3 px-4 font-semibold text-gray-900">{s.customer_name}</td>
                         <td className="py-3 px-4 font-mono text-gray-600">{s.customer_gstin}</td>
-                        <td className="py-3 px-4 text-gray-600">{s.customer_state_code}</td>
+                        <td className="py-3 px-4 text-gray-600">{s.place_of_supply_state_code || s.customer_state_code}</td>
                         <td className="py-3 px-4 text-right font-mono font-semibold">{formatPaiseToRupees(s.taxable_amount_paisa)}</td>
                         <td className="py-3 px-4 text-right font-mono text-gray-600">{formatPaiseToRupees(s.cgst_amount_paisa)}</td>
                         <td className="py-3 px-4 text-right font-mono text-gray-600">{formatPaiseToRupees(s.sgst_amount_paisa)}</td>

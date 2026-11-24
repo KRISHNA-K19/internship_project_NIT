@@ -73,9 +73,12 @@ export interface SalesOrder {
   salesman_id: string;
   order_date: string;
   status: OrderStatus;
-  shortage_quantity: number;
-  taxable_amount_paisa: number;
-  tax_amount_paisa: number;
+  shortage_qty: number;
+  shortage_quantity?: number;
+  total_taxable_paisa?: number;
+  total_tax_paisa?: number;
+  taxable_amount_paisa?: number;
+  tax_amount_paisa?: number;
   grand_total_paisa: number;
   notes?: string;
   idempotency_key: string;

@@ -94,7 +94,12 @@ export default function ProductionPage() {
 
     // Load Recent Purchases
     const { data: purchData } = await supabase.from('view_purchase_register_ist').select('*').order('invoice_date', { ascending: false });
-    if (purchData) setRecentPurchases(purchData);
+    if (purchData) {
+      setRecentPurchases(purchData);
+      if (purchData.length === 0) {
+        setActiveTab('PURCHASE');
+      }
+    }
 
     setLoading(false);
   }
@@ -216,6 +221,7 @@ export default function ProductionPage() {
       });
 
       await loadAllProductionData();
+      setActiveTab('PRODUCTION');
     } catch (err: any) {
       setFeedback({ type: 'error', message: err.message || 'Failed to record purchase' });
     } finally {
@@ -245,17 +251,6 @@ export default function ProductionPage() {
           <div className="flex items-center gap-2 bg-gray-100 p-1.5 rounded-xl border border-gray-200">
             <button
               type="button"
-              onClick={() => setActiveTab('PRODUCTION')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all min-h-[40px] ${
-                activeTab === 'PRODUCTION'
-                  ? 'bg-white text-amber-900 shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              <Boxes className="h-4 w-4" /> BOM Production Run
-            </button>
-            <button
-              type="button"
               onClick={() => setActiveTab('PURCHASE')}
               className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all min-h-[40px] ${
                 activeTab === 'PURCHASE'
@@ -263,7 +258,18 @@ export default function ProductionPage() {
                   : 'text-gray-600 hover:text-gray-900'
               }`}
             >
-              <PackagePlus className="h-4 w-4" /> Purchase Entry (Flour 60 kg)
+              <PackagePlus className="h-4 w-4" /> Step 1: Purchase Entry (Flour 60 kg)
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('PRODUCTION')}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all min-h-[40px] ${
+                activeTab === 'PRODUCTION'
+                  ? 'bg-white text-amber-900 shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              <Boxes className="h-4 w-4" /> Step 2: BOM Production Run
             </button>
           </div>
         </div>

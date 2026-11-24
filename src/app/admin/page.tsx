@@ -103,14 +103,15 @@ export default function AdminPage() {
       }
 
       if (data.status === 'PENDING_STOCK') {
+        const shortage = data.shortage_qty ?? data.shortage_quantity ?? 0;
         setFeedback({
           type: 'error',
-          message: `Stock Shortage! Order set to PENDING_STOCK. Available: ${data.available_stock} pkts, Shortage: ${data.shortage_quantity} pkts. No inventory was reserved.`,
+          message: `Stock Shortage! Order marked as PENDING_STOCK. Shortage: ${shortage} pkts. Zero stock reserved.`,
         });
       } else {
         setFeedback({
           type: 'success',
-          message: `Order approved! Reserved ${data.reserved_quantity} pkts. Generated GST Tax Invoice: ${data.invoice_no}`,
+          message: `Order approved and GST Tax Invoice ${data.invoice_no} generated! Total: ${formatPaiseToRupees(data.total_amount_paisa)}.`,
         });
       }
 
@@ -137,7 +138,7 @@ export default function AdminPage() {
 
       setFeedback({
         type: 'success',
-        message: `Invoice ${data.invoice_no} dispatched! ${data.quantity_dispatched} pkts deducted from on-hand inventory. Remaining On-Hand: ${data.new_on_hand_stock} pkts.`,
+        message: `Invoice ${data.invoice_no} dispatched! ${data.message || 'On-hand inventory reduced and reservation released.'}`,
       });
 
       setInvoiceModalOpen(false);
@@ -281,7 +282,7 @@ export default function AdminPage() {
                           )}
                           {ord.status === 'PENDING_STOCK' && (
                             <span className="text-amber-800 font-bold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                              Shortage: {Number(ord.shortage_quantity).toFixed(0)} pkts
+                              Shortage: {Number(ord.shortage_qty ?? ord.shortage_quantity ?? 0).toFixed(0)} pkts
                             </span>
                           )}
                           {ord.status === 'APPROVED' && (
@@ -368,7 +369,9 @@ export default function AdminPage() {
                       <td className="py-3.5 px-4 font-semibold text-gray-900">{inv.customer?.name}</td>
                       <td className="py-3.5 px-4 text-gray-600">{inv.invoice_date}</td>
                       <td className="py-3.5 px-4 text-right font-mono">{formatPaiseToRupees(inv.taxable_amount_paisa)}</td>
-                      <td className="py-3.5 px-4 text-right font-mono text-gray-700">{formatPaiseToRupees(inv.total_tax_paisa)}</td>
+                      <td className="py-3.5 px-4 text-right font-mono text-gray-700">
+                        {formatPaiseToRupees(BigInt(inv.cgst_amount_paisa || 0) + BigInt(inv.sgst_amount_paisa || 0) + BigInt(inv.igst_amount_paisa || 0))}
+                      </td>
                       <td className="py-3.5 px-4 text-right font-mono font-bold text-gray-900">{formatPaiseToRupees(inv.total_amount_paisa)}</td>
                       <td className="py-3.5 px-4">
                         {inv.dispatched_at ? (

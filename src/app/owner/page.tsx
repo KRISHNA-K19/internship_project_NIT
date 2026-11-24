@@ -22,6 +22,7 @@ import Link from 'next/link';
 export default function OwnerPage() {
   const [ordersSummary, setOrdersSummary] = useState<{ count: number; totalPaisa: bigint }>({ count: 0, totalPaisa: BigInt(0) });
   const [stockSummary, setStockSummary] = useState<any[]>([]);
+  const [latestBatchUnitCost, setLatestBatchUnitCost] = useState<string>('30.90');
   const [varianceAlerts, setVarianceAlerts] = useState<any[]>([]);
   const [receivablesSummary, setReceivablesSummary] = useState<{ totalOutstandingPaisa: bigint; customerCount: number }>({
     totalOutstandingPaisa: BigInt(0),
@@ -47,12 +48,17 @@ export default function OwnerPage() {
     const { data: stocks } = await supabase.from('view_stock_summary').select('*');
     if (stocks) setStockSummary(stocks);
 
-    // 3. Production Variance Alerts
+    // 3. Production Variance Alerts & Batch Unit Cost
     const { data: runs } = await supabase
       .from('view_production_performance_ist')
       .select('*')
-      .eq('is_yield_flagged', true);
-    if (runs) setVarianceAlerts(runs);
+      .order('run_date', { ascending: false });
+    if (runs) {
+      setVarianceAlerts(runs.filter(r => r.is_yield_flagged));
+      if (runs.length > 0 && runs[0].cost_per_packet_paisa) {
+        setLatestBatchUnitCost((Number(runs[0].cost_per_packet_paisa) / 100).toFixed(2));
+      }
+    }
 
     // 4. Receivables Outstanding
     const { data: recs } = await supabase.from('view_customer_receivables_aging').select('*');
@@ -69,7 +75,7 @@ export default function OwnerPage() {
   const murukkuAvailable = murukku ? Number(murukku.available_qty) : 0;
   const murukkuOnHand = murukku ? Number(murukku.on_hand_qty) : 0;
   const murukkuValuation = murukku ? BigInt(murukku.total_valuation_paisa || 0) : BigInt(0);
-  const murukkuUnitCost = murukku && murukkuOnHand > 0 ? (Number(murukkuValuation) / (murukkuOnHand * 100)).toFixed(2) : '30.90';
+  const murukkuUnitCost = latestBatchUnitCost || '30.90';
 
   // Low Stock Detection (Raw materials or finished goods below threshold)
   const lowStockItems = stockSummary.filter(s => {
