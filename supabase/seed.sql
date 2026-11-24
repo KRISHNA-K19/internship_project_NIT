@@ -3,6 +3,8 @@
 -- Author: Engineering Team
 
 -- Clean up any existing data in correct dependency order
+DELETE FROM public.credit_note_items;
+DELETE FROM public.credit_notes;
 DELETE FROM public.sales_invoice_cost_allocations;
 DELETE FROM public.sales_payments;
 DELETE FROM public.production_run_cost_allocations;

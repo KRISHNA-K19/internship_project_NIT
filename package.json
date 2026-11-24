@@ -12,7 +12,9 @@
     "test:phase1": "powershell -Command \"Get-Content scripts/verify_phase1.sql | docker exec -i supabase_db_INTERNSHIP_PROJECT psql -U postgres -d postgres\"",
     "test:phase2": "powershell -Command \"Get-Content scripts/verify_phase2.sql | docker exec -i supabase_db_INTERNSHIP_PROJECT psql -U postgres -d postgres\"",
     "test:phase3": "powershell -Command \"Get-Content scripts/verify_phase3.sql | docker exec -i supabase_db_INTERNSHIP_PROJECT psql -U postgres -d postgres\"",
-    "test:rls": "powershell -Command \"Get-Content scripts/verify_rls.sql | docker exec -i supabase_db_INTERNSHIP_PROJECT psql -U postgres -d postgres\""
+    "test:audit": "powershell -Command \"Get-Content scripts/verify_phase4_audit.sql | docker exec -i supabase_db_INTERNSHIP_PROJECT psql -U postgres -d postgres\"",
+    "test:rls": "powershell -Command \"Get-Content scripts/verify_rls.sql | docker exec -i supabase_db_INTERNSHIP_PROJECT psql -U postgres -d postgres\"",
+    "test:all": "npm run db:reset && npm run test:phase1 && npm run test:rls && npm run db:reset && npm run test:phase2 && npm run db:reset && npm run test:phase3 && npm run db:reset && npm run test:audit"
   },
   "keywords": [
     "order-to-audit",
