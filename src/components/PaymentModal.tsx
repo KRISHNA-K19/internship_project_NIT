@@ -29,11 +29,34 @@ export function PaymentModal({ invoice, customerId, customerName, onClose, onSuc
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  if (!targetCustomerId) return null;
+  if (!invoice || invoice.status !== 'POSTED') {
+    return (
+      <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6 text-center space-y-4">
+          <div className="text-rose-600 font-bold text-base">Invalid Payment Target</div>
+          <p className="text-xs text-gray-600">
+            Customer payments can only be recorded against valid, posted sales invoices. Pending, draft, or uninvoiced orders cannot receive payments.
+          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 bg-gray-900 text-white text-xs font-bold rounded-lg"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
+
+    if (!invoice || invoice.status !== 'POSTED') {
+      setErrorMsg('A valid POSTED sales invoice is required.');
+      return;
+    }
 
     const amountPaisa = rupeesToPaise(amountRupees);
     if (amountPaisa <= BigInt(0)) {
@@ -49,7 +72,7 @@ export function PaymentModal({ invoice, customerId, customerName, onClose, onSuc
       setLoading(true);
       const { data, error } = await supabase.rpc('rpc_record_customer_payment', {
         p_customer_id: targetCustomerId,
-        p_invoice_id: invoice?.id || null,
+        p_invoice_id: invoice.id,
         p_payment_date: paymentDate,
         p_amount_paisa: Number(amountPaisa),
         p_payment_mode: paymentMode,

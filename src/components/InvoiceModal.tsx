@@ -22,9 +22,11 @@ export function InvoiceModal({ invoice, onClose, onConfirmDispatch, canDispatch 
     window.print();
   };
 
+  const totalTaxPaisa = invoice.total_tax_paisa ?? (BigInt(invoice.cgst_amount_paisa || 0) + BigInt(invoice.sgst_amount_paisa || 0) + BigInt(invoice.igst_amount_paisa || 0));
+
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="relative bg-white rounded-xl shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto print:shadow-none print:max-w-none print:max-h-none print:m-0 print:p-0">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 print:static print:p-0 print:m-0 print:bg-transparent print:overflow-visible invoice-modal-backdrop">
+      <div className="relative bg-white rounded-xl shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto print:shadow-none print:max-w-none print:max-h-none print:m-0 print:p-0 print:border-none print:rounded-none invoice-modal-card">
         
         {/* Header Actions (hidden in print) */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 bg-gray-50 print:hidden sticky top-0 z-10">
@@ -55,15 +57,15 @@ export function InvoiceModal({ invoice, onClose, onConfirmDispatch, canDispatch 
         </div>
 
         {/* Printable Invoice Container */}
-        <div className="p-8 text-gray-900 text-sm font-sans" id="printable-invoice">
+        <div className="p-8 print:p-0 text-gray-900 text-sm font-sans" id="printable-invoice">
           
           {/* Statutory Prototype Banner */}
-          <div className="border border-amber-300 bg-amber-50/50 p-2 text-center text-xs text-amber-900 font-semibold rounded mb-6 uppercase tracking-wider">
+          <div className="border border-amber-300 bg-amber-50/50 p-2 print:p-1.5 text-center text-xs print:text-[11px] text-amber-900 font-semibold rounded mb-6 print:mb-3 uppercase tracking-wider">
             Prototype Invoice for Academic & Evaluation Demonstration — Not a Legal Tax Document
           </div>
 
           {/* Supplier & Invoice Header */}
-          <div className="grid grid-cols-2 gap-8 border-b border-gray-300 pb-6 mb-6">
+          <div className="grid grid-cols-2 gap-8 print:gap-4 border-b border-gray-300 pb-6 print:pb-3 mb-6 print:mb-3">
             <div>
               <div className="text-xl font-extrabold text-amber-900 tracking-tight mb-1">
                 VibeVault Foods Private Limited
@@ -92,7 +94,7 @@ export function InvoiceModal({ invoice, onClose, onConfirmDispatch, canDispatch 
           </div>
 
           {/* Customer / Billed To Section */}
-          <div className="grid grid-cols-2 gap-8 border-b border-gray-300 pb-6 mb-6">
+          <div className="grid grid-cols-2 gap-8 print:gap-4 border-b border-gray-300 pb-6 print:pb-3 mb-6 print:mb-3">
             <div>
               <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
                 Billed To (Customer Details)
@@ -126,7 +128,7 @@ export function InvoiceModal({ invoice, onClose, onConfirmDispatch, canDispatch 
           </div>
 
           {/* Line Items Table */}
-          <table className="w-full text-left border-collapse mb-6">
+          <table className="w-full text-left border-collapse mb-6 print:mb-3">
             <thead>
               <tr className="border-b-2 border-gray-800 text-xs font-bold uppercase text-gray-600 bg-gray-50">
                 <th className="py-2 px-2">#</th>
@@ -194,7 +196,7 @@ export function InvoiceModal({ invoice, onClose, onConfirmDispatch, canDispatch 
           </table>
 
           {/* Tax & Total Summary */}
-          <div className="flex justify-end mb-8">
+          <div className="flex justify-end mb-8 print:mb-3">
             <div className="w-72 space-y-2 text-xs">
               <div className="flex justify-between py-1 border-b border-gray-200">
                 <span className="text-gray-600">Total Taxable Value:</span>
@@ -219,7 +221,7 @@ export function InvoiceModal({ invoice, onClose, onConfirmDispatch, canDispatch 
               )}
               <div className="flex justify-between py-1 border-b border-gray-200">
                 <span className="text-gray-600">Total Output Tax:</span>
-                <span className="font-mono font-semibold">{formatPaiseToRupees(invoice.total_tax_paisa)}</span>
+                <span className="font-mono font-semibold">{formatPaiseToRupees(totalTaxPaisa)}</span>
               </div>
               <div className="flex justify-between py-2 border-t-2 border-gray-800 text-base font-extrabold text-amber-900">
                 <span>Grand Total (INR):</span>
@@ -229,14 +231,14 @@ export function InvoiceModal({ invoice, onClose, onConfirmDispatch, canDispatch 
           </div>
 
           {/* Declaration and Signature */}
-          <div className="grid grid-cols-2 gap-8 border-t border-gray-300 pt-6 text-xs text-gray-500">
+          <div className="grid grid-cols-2 gap-8 print:gap-4 border-t border-gray-300 pt-6 print:pt-3 text-xs text-gray-500">
             <div>
               <div className="font-semibold text-gray-700 mb-1">Declaration:</div>
               <p>
                 We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.
               </p>
             </div>
-            <div className="text-right flex flex-col justify-between items-end h-24">
+            <div className="text-right flex flex-col justify-between items-end h-24 print:h-16">
               <span className="font-bold text-gray-700">For VibeVault Foods Pvt Ltd</span>
               <span className="border-t border-gray-400 pt-1 text-[11px] text-gray-600">
                 Authorized Signatory

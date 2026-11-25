@@ -64,7 +64,10 @@ export default function OwnerPage() {
     const { data: recs } = await supabase.from('view_customer_receivables_aging').select('*');
     if (recs) {
       const totalRec = recs.reduce((acc, curr) => acc + BigInt(curr.outstanding_balance_paisa || 0), BigInt(0));
-      setReceivablesSummary({ totalOutstandingPaisa: totalRec, customerCount: recs.length });
+      setReceivablesSummary({ 
+        totalOutstandingPaisa: totalRec, 
+        customerCount: recs.filter(r => BigInt(r.outstanding_balance_paisa || 0) > BigInt(0)).length 
+      });
     }
 
     setLoading(false);

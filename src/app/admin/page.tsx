@@ -56,7 +56,7 @@ export default function AdminPage() {
         salesman:user_profiles!salesman_id(*),
         items:sales_order_items(*, item:items(*))
       `)
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: true });
 
     if (ordData) setOrders(ordData as SalesOrder[]);
 
@@ -253,7 +253,8 @@ export default function AdminPage() {
                     const item = ord.items?.[0];
                     const orderedQty = item ? Number(item.quantity) : 0;
                     const hasSufficientStock = availablePackets >= orderedQty;
-                    const canApprove = ord.status === 'SUBMITTED' || ord.status === 'PENDING_STOCK';
+                    const isSubmitted = ord.status === 'SUBMITTED';
+                    const isPendingStock = ord.status === 'PENDING_STOCK';
 
                     return (
                       <tr key={ord.id} className="hover:bg-gray-50">
@@ -269,7 +270,7 @@ export default function AdminPage() {
                           {orderedQty} {item?.unit || 'PACKET'}
                         </td>
                         <td className="py-3.5 px-4">
-                          {ord.status === 'SUBMITTED' && (
+                          {isSubmitted && (
                             hasSufficientStock ? (
                               <span className="text-emerald-700 font-semibold flex items-center gap-1">
                                 <CheckCircle2 className="h-3.5 w-3.5" /> In Stock ({availablePackets} avail)
@@ -280,7 +281,7 @@ export default function AdminPage() {
                               </span>
                             )
                           )}
-                          {ord.status === 'PENDING_STOCK' && (
+                          {isPendingStock && (
                             <span className="text-amber-800 font-bold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
                               Shortage: {Number(ord.shortage_qty ?? ord.shortage_quantity ?? 0).toFixed(0)} pkts
                             </span>
@@ -299,7 +300,7 @@ export default function AdminPage() {
                           <StatusBadge status={ord.status} size="sm" />
                         </td>
                         <td className="py-3.5 px-4 text-center">
-                          {canApprove && (
+                          {isSubmitted && (
                             <button
                               type="button"
                               onClick={() => handleApproveOrder(ord.id)}
@@ -316,6 +317,22 @@ export default function AdminPage() {
                                 ? 'Approve & Invoice'
                                 : 'Evaluate Shortage'}
                             </button>
+                          )}
+                          {isPendingStock && (
+                            hasSufficientStock ? (
+                              <button
+                                type="button"
+                                onClick={() => handleApproveOrder(ord.id)}
+                                disabled={actionLoading === ord.id}
+                                className="px-3 py-1.5 rounded-lg text-xs font-bold text-white shadow-sm bg-amber-600 hover:bg-amber-700 transition-all min-h-[38px] disabled:opacity-50"
+                              >
+                                {actionLoading === ord.id ? 'Processing...' : 'Approve & Invoice'}
+                              </button>
+                            ) : (
+                              <span className="text-xs text-amber-800 font-bold bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-lg inline-block">
+                                Awaiting Stock ({Number(ord.shortage_qty ?? 0).toFixed(0)} pkts)
+                              </span>
+                            )
                           )}
                         </td>
                       </tr>

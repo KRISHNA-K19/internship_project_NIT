@@ -149,6 +149,24 @@ async function captureAllScreenshots() {
     });
     console.log('Saved: 06_admin_orders_section.png');
 
+    // Also capture opened invoice modal for Retailer A
+    const adminButtons = await page.$$('button');
+    for (const b of adminButtons) {
+      const text = await page.evaluate(el => el.textContent, b);
+      if (text && text.includes('View / Print')) {
+        await b.click();
+        await wait(1200);
+        await page.screenshot({
+          path: path.join(SCREENSHOTS_DIR, '06b_admin_invoice_modal.png'),
+          fullPage: false,
+        });
+        console.log('Saved: 06b_admin_invoice_modal.png');
+        await page.click('button[aria-label="Close invoice preview"]');
+        await wait(500);
+        break;
+      }
+    }
+
     // ----------------------------------------------------
     // 5. AUDITOR & ACCOUNTANT (DESKTOP)
     // ----------------------------------------------------
