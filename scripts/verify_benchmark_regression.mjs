@@ -50,7 +50,8 @@ async function runRegressionSuite() {
     p_vendor_id: vendor.id,
     p_vendor_invoice_no: 'INV-REG-2024-0402',
     p_invoice_date: '2024-04-02',
-    p_items: [{ item_id: flourItem.id, quantity: 60.0, unit: 'KG', rate_paisa: 4500, gst_rate_percent: 5.0 }]
+    p_items: [{ item_id: flourItem.id, quantity: 60.0, unit: 'KG', rate_paisa: 4500, gst_rate_percent: 5.0 }],
+    p_idempotency_key: '550e8400-e29b-41d4-a716-446655440001',
   });
   if (purchErr) throw new Error(`Purchase failed: ${purchErr.message}`);
   
@@ -59,6 +60,31 @@ async function runRegressionSuite() {
   if (Number(flourAfterPurch.on_hand_qty) !== 160) {
     throw new Error(`Flour stock is ${flourAfterPurch.on_hand_qty}, expected 160`);
   }
+
+  // Test Purchase Idempotency: Repeat submission must return existing invoice without duplicating stock
+  const { data: purchDupRes, error: purchDupErr } = await supClient.rpc('rpc_record_purchase', {
+    p_vendor_id: vendor.id,
+    p_vendor_invoice_no: 'INV-REG-2024-0402',
+    p_invoice_date: '2024-04-02',
+    p_items: [{ item_id: flourItem.id, quantity: 60.0, unit: 'KG', rate_paisa: 4500, gst_rate_percent: 5.0 }],
+    p_idempotency_key: '550e8400-e29b-41d4-a716-446655440001',
+  });
+  if (purchDupErr) throw new Error(`Idempotent purchase retry failed: ${purchDupErr.message}`);
+  if (!purchDupRes.is_duplicate) throw new Error(`Expected is_duplicate: true on repeat purchase!`);
+  console.log(`[PASS] Purchase Idempotency Verified: repeat call returned existing invoice without increasing stock.`);
+
+  // Test Negative: Attempt to purchase Finished Goods must fail
+  const { data: fgMurukkuItem } = await supClient.from('items').select('id').eq('code', 'FG-MURUKKU-200G').single();
+  const { error: fgPurchErr } = await supClient.rpc('rpc_record_purchase', {
+    p_vendor_id: vendor.id,
+    p_vendor_invoice_no: 'INV-ILLEGAL-FG-001',
+    p_invoice_date: '2024-04-02',
+    p_items: [{ item_id: fgMurukkuItem.id, quantity: 10.0, unit: 'PACKET', rate_paisa: 3000, gst_rate_percent: 5.0 }]
+  });
+  if (!fgPurchErr || !fgPurchErr.message.includes('Cannot purchase finished good')) {
+    throw new Error(`Finished goods purchase was not blocked! Error: ${fgPurchErr?.message}`);
+  }
+  console.log(`[PASS] Purchase Validation Verified: Finished goods cannot be purchased.`);
 
   // STEP 3: PRODUCTION RUN (40 kg flour, 10.5 L oil, 1.2 kg spice -> 188 pkts good, 6 damaged pouches, 9 cartons)
   console.log('\n--- 3. PRODUCTION RUN: 40 kg Flour, 10.5 L Oil, 1.2 kg Spice ---');
@@ -79,8 +105,29 @@ async function runRegressionSuite() {
     p_cartons_used: 9.0,
     p_labour_cost_paisa: 120000,
     p_power_fuel_cost_paisa: 60000,
+    p_idempotency_key: '550e8400-e29b-41d4-a716-446655440002',
   });
   if (prodErr) throw new Error(`Production run failed: ${prodErr.message}`);
+
+  // Test Production Run Idempotency: Repeat submission must return existing run without duplicating 188 packets
+  const { data: prodDupRes, error: prodDupErr } = await supClient.rpc('rpc_post_production_run', {
+    p_bom_id: bom.id,
+    p_run_date: '2024-04-05',
+    p_inputs: [
+      { item_id: flourItem.id, actual_qty: 40.0, unit: 'KG' },
+      { item_id: oilItem.id, actual_qty: 10.5, unit: 'LITRE' },
+      { item_id: spiceItem.id, actual_qty: 1.2, unit: 'KG' },
+    ],
+    p_output_qty: 188.0,
+    p_damaged_pouches: 6.0,
+    p_cartons_used: 9.0,
+    p_labour_cost_paisa: 120000,
+    p_power_fuel_cost_paisa: 60000,
+    p_idempotency_key: '550e8400-e29b-41d4-a716-446655440002',
+  });
+  if (prodDupErr) throw new Error(`Idempotent production retry failed: ${prodDupErr.message}`);
+  if (!prodDupRes.is_duplicate) throw new Error(`Expected is_duplicate: true on repeat production run!`);
+  console.log(`[PASS] Production Idempotency Verified: repeat call returned existing run without duplicating 188 packets.`);
 
   const { data: stockPostProd } = await supClient.from('view_stock_summary').select('*');
   const mapStock = Object.fromEntries(stockPostProd.map(s => [s.item_code, Number(s.on_hand_qty)]));

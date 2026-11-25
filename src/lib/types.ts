@@ -26,6 +26,7 @@ export interface Item {
   hsn_code: string;
   gst_rate_percent: number;
   selling_price_paisa: number | null;
+  reorder_level?: number;
 }
 
 export interface Customer {
@@ -148,6 +149,10 @@ export interface SalesPayment {
   amount_paisa: number;
   payment_mode: PaymentMode;
   reference_no: string;
+  bank_name?: string;
+  cheque_no?: string;
+  cheque_date?: string;
+  clearing_status?: string;
   created_at: string;
 }
 
@@ -190,4 +195,5 @@ export interface StockSummaryRow {
   available_qty: number;
   total_valuation_paisa: number;
   effective_unit_cost_paisa: number;
+  reorder_level?: number;
 }

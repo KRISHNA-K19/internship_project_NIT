@@ -26,6 +26,13 @@ export function PaymentModal({ invoice, customerId, customerName, onClose, onSuc
   );
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('NEFT');
   const [referenceNo, setReferenceNo] = useState<string>('');
+  const [bankName, setBankName] = useState<string>('');
+  const [chequeNo, setChequeNo] = useState<string>('');
+  const [chequeDate, setChequeDate] = useState<string>(
+    new Date().toISOString().split('T')[0]
+  );
+  const [clearingStatus, setClearingStatus] = useState<string>('CLEARED');
+  const [showDemoQR, setShowDemoQR] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -63,9 +70,22 @@ export function PaymentModal({ invoice, customerId, customerName, onClose, onSuc
       setErrorMsg('Payment amount must be greater than zero.');
       return;
     }
-    if (!referenceNo.trim()) {
-      setErrorMsg('Transaction reference number (UTR / Cheque / Ref) is required for audit trail.');
+
+    // Mode-specific validation
+    if (paymentMode === 'NEFT' && !referenceNo.trim()) {
+      setErrorMsg('UTR / Bank Reference number is required for NEFT / RTGS payments.');
       return;
+    }
+
+    if (paymentMode === 'CHEQUE') {
+      if (!chequeNo.trim()) {
+        setErrorMsg('Cheque Number is required.');
+        return;
+      }
+      if (!bankName.trim()) {
+        setErrorMsg('Bank Name is required.');
+        return;
+      }
     }
 
     try {
@@ -76,7 +96,11 @@ export function PaymentModal({ invoice, customerId, customerName, onClose, onSuc
         p_payment_date: paymentDate,
         p_amount_paisa: Number(amountPaisa),
         p_payment_mode: paymentMode,
-        p_reference_no: referenceNo.trim(),
+        p_reference_no: referenceNo.trim() || (paymentMode === 'CHEQUE' ? chequeNo.trim() : null),
+        p_bank_name: paymentMode === 'CHEQUE' ? bankName.trim() : null,
+        p_cheque_no: paymentMode === 'CHEQUE' ? chequeNo.trim() : null,
+        p_cheque_date: paymentMode === 'CHEQUE' ? chequeDate : null,
+        p_clearing_status: paymentMode === 'CHEQUE' ? clearingStatus : 'CLEARED',
       });
 
       if (error) {
@@ -94,9 +118,9 @@ export function PaymentModal({ invoice, customerId, customerName, onClose, onSuc
 
   return (
     <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl shadow-xl max-w-md w-full overflow-hidden">
+      <div className="bg-white rounded-xl shadow-xl max-w-md w-full overflow-hidden max-h-[90vh] flex flex-col">
         
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 bg-gray-50">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 bg-gray-50 shrink-0">
           <div className="flex items-center gap-2">
             <CreditCard className="h-5 w-5 text-emerald-600" />
             <h3 className="font-bold text-gray-900">Record Customer Payment</h3>
@@ -111,7 +135,7 @@ export function PaymentModal({ invoice, customerId, customerName, onClose, onSuc
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto">
           {errorMsg && (
             <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" />
@@ -169,27 +193,83 @@ export function PaymentModal({ invoice, customerId, customerName, onClose, onSuc
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="pay-mode" className="block text-xs font-semibold text-gray-700 mb-1">
-                Payment Mode *
-              </label>
-              <select
-                id="pay-mode"
-                value={paymentMode}
-                onChange={(e) => setPaymentMode(e.target.value as PaymentMode)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-              >
-                <option value="NEFT">NEFT / RTGS</option>
-                <option value="UPI">UPI</option>
-                <option value="CHEQUE">Cheque</option>
-                <option value="CASH">Cash</option>
-              </select>
-            </div>
+          <div>
+            <label htmlFor="pay-mode" className="block text-xs font-semibold text-gray-700 mb-1">
+              Payment Mode *
+            </label>
+            <select
+              id="pay-mode"
+              value={paymentMode}
+              onChange={(e) => setPaymentMode(e.target.value as PaymentMode)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+            >
+              <option value="NEFT">NEFT / RTGS</option>
+              <option value="UPI">UPI</option>
+              <option value="CHEQUE">Cheque</option>
+              <option value="CASH">Cash</option>
+            </select>
+          </div>
 
+          {/* Conditional Field: CASH */}
+          {paymentMode === 'CASH' && (
+            <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900 space-y-1">
+              <span className="font-bold block">Cash Payment Receipt</span>
+              <p>
+                No UTR or bank reference required for physical cash settlement. An authentic internal cash receipt voucher will be automatically generated upon recording.
+              </p>
+            </div>
+          )}
+
+          {/* Conditional Field: UPI */}
+          {paymentMode === 'UPI' && (
+            <div className="space-y-3">
+              <div>
+                <label htmlFor="pay-upi-ref" className="block text-xs font-semibold text-gray-700 mb-1">
+                  UPI Ref / Transaction ID (Optional)
+                </label>
+                <input
+                  id="pay-upi-ref"
+                  type="text"
+                  value={referenceNo}
+                  onChange={(e) => setReferenceNo(e.target.value)}
+                  placeholder="e.g. 409823145678 (or leave blank for auto-ref)"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-emerald-900">Digital UPI QR Code</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowDemoQR(!showDemoQR)}
+                    className="text-[11px] font-bold text-emerald-700 underline hover:text-emerald-900"
+                  >
+                    {showDemoQR ? 'Hide Demo QR' : 'Show Demo QR'}
+                  </button>
+                </div>
+                {showDemoQR && (
+                  <div className="mt-3 p-3 bg-white rounded-lg border border-emerald-200 flex flex-col items-center gap-2 text-center">
+                    <div className="w-28 h-28 border-2 border-dashed border-gray-400 rounded-lg flex items-center justify-center bg-gray-50 text-[10px] text-gray-500 font-mono">
+                      [UPI QR Preview]
+                    </div>
+                    <span className="text-[10px] text-gray-500">
+                      upi://pay?pa=company@upi&pn=MurukkuFactory&am={amountRupees}
+                    </span>
+                    <span className="text-[10px] text-emerald-700 italic">
+                      Demo QR code. Missing or unconfigured QR does not block recording payment.
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Conditional Field: NEFT */}
+          {paymentMode === 'NEFT' && (
             <div>
               <label htmlFor="pay-ref" className="block text-xs font-semibold text-gray-700 mb-1">
-                UTR / Reference No *
+                UTR / Bank Reference No *
               </label>
               <input
                 id="pay-ref"
@@ -201,7 +281,74 @@ export function PaymentModal({ invoice, customerId, customerName, onClose, onSuc
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
               />
             </div>
-          </div>
+          )}
+
+          {/* Conditional Field: CHEQUE */}
+          {paymentMode === 'CHEQUE' && (
+            <div className="space-y-3 bg-gray-50 p-3 rounded-lg border border-gray-200">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="pay-cheque-no" className="block text-xs font-semibold text-gray-700 mb-1">
+                    Cheque Number *
+                  </label>
+                  <input
+                    id="pay-cheque-no"
+                    type="text"
+                    required
+                    value={chequeNo}
+                    onChange={(e) => setChequeNo(e.target.value)}
+                    placeholder="e.g. 000412"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="pay-bank-name" className="block text-xs font-semibold text-gray-700 mb-1">
+                    Bank Name *
+                  </label>
+                  <input
+                    id="pay-bank-name"
+                    type="text"
+                    required
+                    value={bankName}
+                    onChange={(e) => setBankName(e.target.value)}
+                    placeholder="e.g. State Bank of India"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="pay-cheque-date" className="block text-xs font-semibold text-gray-700 mb-1">
+                    Cheque Date
+                  </label>
+                  <input
+                    id="pay-cheque-date"
+                    type="date"
+                    value={chequeDate}
+                    onChange={(e) => setChequeDate(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="pay-clearing-status" className="block text-xs font-semibold text-gray-700 mb-1">
+                    Clearing Status
+                  </label>
+                  <select
+                    id="pay-clearing-status"
+                    value={clearingStatus}
+                    onChange={(e) => setClearingStatus(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white"
+                  >
+                    <option value="CLEARED">CLEARED</option>
+                    <option value="PENDING">PENDING</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="pt-4 border-t border-gray-200 flex items-center justify-end gap-3">
             <button

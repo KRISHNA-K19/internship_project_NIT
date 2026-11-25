@@ -490,7 +490,7 @@ export default function AccountantPage() {
                       <td className="py-3 px-4 text-gray-600">{r.state_code}</td>
                       <td className="py-3 px-4 text-right font-mono">{formatPaiseToRupees(r.total_invoiced_paisa)}</td>
                       <td className="py-3 px-4 text-right font-mono text-purple-700">{formatPaiseToRupees(r.total_credited_paisa)}</td>
-                      <td className="py-3 px-4 text-right font-mono font-semibold">{formatPaiseToRupees(r.net_invoiced_paisa)}</td>
+                      <td className="py-3 px-4 text-right font-mono font-semibold">{formatPaiseToRupees(r.net_billed_paisa ?? r.net_invoiced_paisa)}</td>
                       <td className="py-3 px-4 text-right font-mono text-emerald-700">{formatPaiseToRupees(r.total_paid_paisa)}</td>
                       <td className="py-3 px-4 text-right font-mono font-bold text-amber-900 text-sm">
                         {formatPaiseToRupees(r.outstanding_balance_paisa)}
@@ -498,8 +498,8 @@ export default function AccountantPage() {
                       <td className="py-3 px-4 text-right font-mono font-semibold text-rose-700">
                         {formatPaiseToRupees(r.customer_credit_due_paisa)}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono text-gray-600">{formatPaiseToRupees(r.aging_0_30_paisa)}</td>
-                      <td className="py-3 px-4 text-right font-mono text-gray-600">{formatPaiseToRupees(r.aging_31_60_paisa)}</td>
+                      <td className="py-3 px-4 text-right font-mono text-gray-600">{formatPaiseToRupees(r.current_0_30_paisa ?? r.aging_0_30_paisa)}</td>
+                      <td className="py-3 px-4 text-right font-mono text-gray-600">{formatPaiseToRupees(r.days_31_60_paisa ?? r.aging_31_60_paisa)}</td>
                     </tr>
                   ))}
                 </tbody>

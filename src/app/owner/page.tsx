@@ -80,13 +80,11 @@ export default function OwnerPage() {
   const murukkuValuation = murukku ? BigInt(murukku.total_valuation_paisa || 0) : BigInt(0);
   const murukkuUnitCost = latestBatchUnitCost || '30.90';
 
-  // Low Stock Detection (Raw materials or finished goods below threshold)
+  // Low Stock Detection (Items below database-configured reorder_level)
   const lowStockItems = stockSummary.filter(s => {
-    const avail = Number(s.available_qty);
-    if (s.item_code === 'RM-OIL' && avail < 20) return true;
-    if (s.item_code === 'RM-FLOUR' && avail < 50) return true;
-    if (s.item_code === 'FG-MURUKKU-200G' && avail < 100) return true;
-    return false;
+    const reorder = Number(s.reorder_level || 0);
+    const avail = Number(s.available_qty || 0);
+    return reorder > 0 && avail <= reorder;
   });
 
   return (
@@ -205,7 +203,7 @@ export default function OwnerPage() {
                     <div>
                       <span className="font-bold text-amber-900 text-sm block">{item.item_name} ({item.item_code})</span>
                       <span className="text-xs text-amber-700">
-                        Available: <strong>{Number(item.available_qty).toFixed(1)} {item.canonical_unit}</strong> (On-Hand: {Number(item.on_hand_qty).toFixed(1)})
+                        Available: <strong>{Number(item.available_qty).toFixed(1)} {item.canonical_unit}</strong> | Reorder Level: <strong>{Number(item.reorder_level).toFixed(1)} {item.canonical_unit}</strong>
                       </span>
                     </div>
                     <span className="text-xs font-bold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-full border border-rose-200">

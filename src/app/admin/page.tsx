@@ -524,7 +524,7 @@ export default function AdminPage() {
           invoice={selectedInvoice}
           onClose={() => setReturnModalOpen(false)}
           onSuccess={() => {
-            setFeedback({ type: 'success', message: 'Physical return receipt processed! Stock restored and new FIFO layer created.' });
+            setFeedback({ type: 'success', message: 'Physical return receipt processed into stock ledger and inspection log recorded.' });
             loadAllAdminData();
           }}
         />

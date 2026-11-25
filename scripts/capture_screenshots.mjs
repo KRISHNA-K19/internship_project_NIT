@@ -14,27 +14,38 @@ async function wait(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-async function loginUser(page, email, password = 'Password123!') {
-  console.log(`[LOGIN] Signing in as ${email}...`);
-  await page.goto(`${BASE_URL}/login`, { waitUntil: 'networkidle0' });
+async function loginAsRole(page, roleButtonText) {
+  console.log(`[LOGIN] Signing in via 1-click demo button: "${roleButtonText}"...`);
+  await page.goto(`${BASE_URL}/login`, { waitUntil: 'domcontentloaded' });
   
+  // Clear any existing session
   await page.evaluate(() => {
     localStorage.clear();
     sessionStorage.clear();
   });
-  await page.reload({ waitUntil: 'networkidle0' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
 
-  await page.waitForSelector('#login-email', { timeout: 10000 });
-  await page.$eval('#login-email', el => el.value = '');
-  await page.type('#login-email', email);
-  
-  await page.waitForSelector('#login-pwd', { timeout: 10000 });
-  await page.$eval('#login-pwd', el => el.value = '');
-  await page.type('#login-pwd', password);
+  // Wait for React hydration
+  await wait(3000);
 
-  // Click Submit button
-  await page.click('button[type="submit"]');
-  await wait(2500); // Allow auth state and redirect to finish
+  // Click 1-click demo button
+  const buttons = await page.$$('button');
+  let clicked = false;
+  for (const b of buttons) {
+    const text = await page.evaluate(el => el.textContent, b);
+    if (text && text.includes(roleButtonText)) {
+      await b.click();
+      clicked = true;
+      break;
+    }
+  }
+
+  if (!clicked) {
+    throw new Error(`Could not find 1-click login button containing "${roleButtonText}"`);
+  }
+
+  // Wait for login and workspace hydration
+  await wait(3500);
 }
 
 async function clickButtonWithText(page, textSubstring) {
@@ -69,9 +80,7 @@ async function captureAllScreenshots() {
     // ----------------------------------------------------
     console.log('\n--- 1. Capturing Salesman A (Mobile Viewport 390x844) ---');
     await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
-    await loginUser(page, 'salesman_a@vibevault.local');
-    await page.goto(`${BASE_URL}/salesman`, { waitUntil: 'networkidle0' });
-    await wait(2000);
+    await loginAsRole(page, 'Salesman A');
 
     await page.screenshot({
       path: path.join(SCREENSHOTS_DIR, '01_salesman_a_mobile_order_entry.png'),
@@ -92,9 +101,7 @@ async function captureAllScreenshots() {
     // 2. SALESMAN B (MOBILE VIEWPORT: 390x844 - SHORTAGE VIEW)
     // ----------------------------------------------------
     console.log('\n--- 2. Capturing Salesman B (Mobile Viewport 390x844) ---');
-    await loginUser(page, 'salesman_b@vibevault.local');
-    await page.goto(`${BASE_URL}/salesman`, { waitUntil: 'networkidle0' });
-    await wait(2000);
+    await loginAsRole(page, 'Salesman B');
 
     // Scroll down to see Distributor B order with shortage
     await page.evaluate(() => window.scrollBy(0, 580));
@@ -112,9 +119,7 @@ async function captureAllScreenshots() {
     // 3. PRODUCTION SUPERVISOR (DESKTOP)
     // ----------------------------------------------------
     console.log('\n--- 3. Capturing Production Supervisor ---');
-    await loginUser(page, 'supervisor@vibevault.local');
-    await page.goto(`${BASE_URL}/production`, { waitUntil: 'networkidle0' });
-    await wait(2000);
+    await loginAsRole(page, 'Production Supervisor');
 
     // Tab 1: Inward Purchase
     console.log('Clicking Step 1: Purchase Entry Tab...');
@@ -138,9 +143,7 @@ async function captureAllScreenshots() {
     // 4. FACTORY ADMIN (DESKTOP)
     // ----------------------------------------------------
     console.log('\n--- 4. Capturing Factory Admin ---');
-    await loginUser(page, 'admin@vibevault.local');
-    await page.goto(`${BASE_URL}/admin`, { waitUntil: 'networkidle0' });
-    await wait(2000);
+    await loginAsRole(page, 'Factory Admin');
 
     // Full page Admin view showing both Orders and Invoices sections
     await page.screenshot({
@@ -167,13 +170,60 @@ async function captureAllScreenshots() {
       }
     }
 
+    // Capture Payment Modal with Cheque fields
+    for (const b of await page.$$('button')) {
+      const text = await page.evaluate(el => el.textContent, b);
+      if (text && text.includes('Payment')) {
+        await b.click();
+        await wait(800);
+        await page.select('#pay-mode', 'CHEQUE');
+        await wait(500);
+        await page.screenshot({
+          path: path.join(SCREENSHOTS_DIR, '06c_admin_payment_modal_cheque.png'),
+          fullPage: false,
+        });
+        console.log('Saved: 06c_admin_payment_modal_cheque.png');
+
+        // Select UPI mode and toggle Demo QR
+        await page.select('#pay-mode', 'UPI');
+        await wait(500);
+        const qrToggle = await page.$('input[type="checkbox"]');
+        if (qrToggle) await qrToggle.click();
+        await wait(500);
+        await page.screenshot({
+          path: path.join(SCREENSHOTS_DIR, '06d_admin_payment_modal_upi_qr.png'),
+          fullPage: false,
+        });
+        console.log('Saved: 06d_admin_payment_modal_upi_qr.png');
+
+        await page.click('button[aria-label="Close payment modal"]');
+        await wait(500);
+        break;
+      }
+    }
+
+    // Capture Return Receipt Modal with inspection conditions
+    for (const b of await page.$$('button')) {
+      const text = await page.evaluate(el => el.textContent, b);
+      if (text && text.includes('Return Receipt')) {
+        await b.click();
+        await wait(800);
+        await page.screenshot({
+          path: path.join(SCREENSHOTS_DIR, '06e_admin_return_receipt_modal.png'),
+          fullPage: false,
+        });
+        console.log('Saved: 06e_admin_return_receipt_modal.png');
+        await page.click('button[aria-label="Close return receipt modal"]');
+        await wait(500);
+        break;
+      }
+    }
+
     // ----------------------------------------------------
     // 5. AUDITOR & ACCOUNTANT (DESKTOP)
     // ----------------------------------------------------
     console.log('\n--- 5. Capturing Auditor & Accountant ---');
-    await loginUser(page, 'accountant@vibevault.local');
-    await page.goto(`${BASE_URL}/accountant`, { waitUntil: 'networkidle0' });
-    await wait(2000);
+    await loginAsRole(page, 'Auditor & Accountant');
 
     // Tab 1: Sales & Outward GST
     await page.screenshot({
@@ -231,9 +281,7 @@ async function captureAllScreenshots() {
     // 6. MANAGING DIRECTOR (OWNER - DESKTOP)
     // ----------------------------------------------------
     console.log('\n--- 6. Capturing Managing Director (Owner) ---');
-    await loginUser(page, 'owner@vibevault.local');
-    await page.goto(`${BASE_URL}/owner`, { waitUntil: 'networkidle0' });
-    await wait(2000);
+    await loginAsRole(page, 'Managing Director');
 
     await page.screenshot({
       path: path.join(SCREENSHOTS_DIR, '13_owner_executive_dashboard.png'),

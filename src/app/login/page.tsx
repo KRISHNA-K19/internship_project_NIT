@@ -16,6 +16,14 @@ const TEST_ACCOUNTS: { email: string; name: string; role: AppRole; roleDesc: str
     route: '/salesman',
   },
   {
+    email: 'salesman_b@vibevault.local',
+    name: 'Salesman B (Karnataka)',
+    role: 'salesman',
+    roleDesc: 'Mobile field orders, out-of-state IGST & shortage tracking',
+    icon: ShoppingBag,
+    route: '/salesman',
+  },
+  {
     email: 'admin@vibevault.local',
     name: 'Factory Admin',
     role: 'admin',

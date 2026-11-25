@@ -18,6 +18,7 @@
     "test:audit": "powershell -Command \"Get-Content scripts/verify_phase4_audit.sql | docker exec -i supabase_db_INTERNSHIP_PROJECT psql -U postgres -d postgres\"",
     "test:walkthrough": "node scripts/verify_ui_e2e_walkthrough.mjs",
     "test:regression": "node scripts/verify_benchmark_regression.mjs",
+    "test:credit-return": "node scripts/verify_credit_and_return_demo.mjs",
     "test:rls": "powershell -Command \"Get-Content scripts/verify_rls.sql | docker exec -i supabase_db_INTERNSHIP_PROJECT psql -U postgres -d postgres\"",
     "test:all": "npm run db:reset && npm run test:phase1 && npm run test:rls && npm run db:reset && npm run test:phase2 && npm run db:reset && npm run test:phase3 && npm run db:reset && npm run test:audit"
   },

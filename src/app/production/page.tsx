@@ -48,6 +48,7 @@ export default function ProductionPage() {
   const [vendorInvoiceNo, setVendorInvoiceNo] = useState<string>('INV-TAM-2024-0402');
   const [purchaseDate, setPurchaseDate] = useState<string>('2024-04-02');
   const [purchaseItemId, setPurchaseItemId] = useState<string>('');
+  const [purchaseUnit, setPurchaseUnit] = useState<string>('KG');
   const [purchaseQty, setPurchaseQty] = useState<number>(60.0); // Benchmark: 60 kg
   const [purchaseRateRupees, setPurchaseRateRupees] = useState<string>('45.00'); // ₹45.00/kg
   const [purchaseGstRate, setPurchaseGstRate] = useState<number>(5.0);
@@ -55,6 +56,15 @@ export default function ProductionPage() {
   useEffect(() => {
     loadAllProductionData();
   }, []);
+
+  function getAllowedUnits(item?: Item): string[] {
+    if (!item) return ['KG'];
+    if (item.canonical_unit === 'KG') return ['KG', 'GRAM'];
+    if (item.canonical_unit === 'LITRE') return ['LITRE'];
+    if (item.canonical_unit === 'PIECE') return ['PIECE'];
+    if (item.canonical_unit === 'GRAM') return ['GRAM', 'KG'];
+    return [item.canonical_unit];
+  }
 
   async function loadAllProductionData() {
     setLoading(true);
@@ -76,12 +86,20 @@ export default function ProductionPage() {
       if (vData.length > 0) setSelectedVendorId(vData[0].id);
     }
 
-    // Load Raw Materials and Packaging items
-    const { data: rawData } = await supabase.from('items').select('*').order('code');
+    // Load Raw Materials and Packaging items (strictly filter out FINISHED_GOOD)
+    const { data: rawData } = await supabase.from('items').select('*').neq('category', 'FINISHED_GOOD').order('code');
     if (rawData) {
       setRawItems(rawData);
       const flour = rawData.find(i => i.code === 'RM-FLOUR');
-      if (flour) setPurchaseItemId(flour.id);
+      if (flour) {
+        setPurchaseItemId(flour.id);
+        const units = getAllowedUnits(flour);
+        setPurchaseUnit(units[0]);
+      } else if (rawData.length > 0) {
+        setPurchaseItemId(rawData[0].id);
+        const units = getAllowedUnits(rawData[0]);
+        setPurchaseUnit(units[0]);
+      }
     }
 
     // Load Stock Summary
@@ -164,6 +182,7 @@ export default function ProductionPage() {
         p_cartons_used: cartonsUsed,
         p_labour_cost_paisa: Number(labourPaisa),
         p_power_fuel_cost_paisa: Number(powerPaisa),
+        p_idempotency_key: crypto.randomUUID(),
       });
 
       if (error) {
@@ -172,7 +191,9 @@ export default function ProductionPage() {
 
       setFeedback({
         type: 'success',
-        message: `Production Run ${data.run_no} posted successfully! Produced ${data.actual_output_qty} good packets. Total Batch Cost: ${formatPaiseToRupees(data.total_run_cost_paisa)} (Unit Display: ₹${(data.cost_per_packet_paisa / 100).toFixed(2)}/pkt). Yield Variance: ${data.yield_variance_percent}%.`,
+        message: data.is_duplicate 
+          ? `Duplicate submission prevented: Returned existing Production Run ${data.run_no}. Produced ${data.actual_output_qty} good packets.`
+          : `Production Run ${data.run_no} posted successfully! Produced ${data.actual_output_qty} good packets. Total Batch Cost: ${formatPaiseToRupees(data.total_run_cost_paisa)} (Unit Display: ₹${(data.cost_per_packet_paisa / 100).toFixed(2)}/pkt). Yield Variance: ${data.yield_variance_percent}%.`,
       });
 
       await loadAllProductionData();
@@ -198,7 +219,7 @@ export default function ProductionPage() {
         {
           item_id: purchaseItemId,
           quantity: purchaseQty,
-          unit: 'KG',
+          unit: purchaseUnit,
           rate_paisa: Number(ratePaisa),
           gst_rate_percent: purchaseGstRate,
         }
@@ -209,6 +230,7 @@ export default function ProductionPage() {
         p_vendor_invoice_no: vendorInvoiceNo.trim(),
         p_invoice_date: purchaseDate,
         p_items: itemsPayload,
+        p_idempotency_key: crypto.randomUUID(),
       });
 
       if (error) {
@@ -217,7 +239,9 @@ export default function ProductionPage() {
 
       setFeedback({
         type: 'success',
-        message: `Purchase Invoice ${vendorInvoiceNo} recorded! Total: ${formatPaiseToRupees(data.total_amount_paisa)}. Added ${purchaseQty} kg to inventory and created new FIFO cost layer at ${formatPaiseToRupees(ratePaisa)}/kg.`,
+        message: data.is_duplicate
+          ? `Duplicate purchase prevented: Returned existing Purchase Invoice ${vendorInvoiceNo}. Total: ${formatPaiseToRupees(data.total_amount_paisa)}.`
+          : `Purchase Invoice ${vendorInvoiceNo} recorded! Total: ${formatPaiseToRupees(data.total_amount_paisa)}. Added ${purchaseQty} ${purchaseUnit} to inventory and created new FIFO cost layer at ${formatPaiseToRupees(ratePaisa)}/${purchaseUnit}.`,
       });
 
       await loadAllProductionData();
@@ -663,7 +687,13 @@ export default function ProductionPage() {
                     id="purch-item"
                     required
                     value={purchaseItemId}
-                    onChange={(e) => setPurchaseItemId(e.target.value)}
+                    onChange={(e) => {
+                      const newId = e.target.value;
+                      setPurchaseItemId(newId);
+                      const it = rawItems.find((i) => i.id === newId);
+                      const units = getAllowedUnits(it);
+                      setPurchaseUnit(units[0]);
+                    }}
                     className="w-full text-sm border border-gray-300 rounded-lg p-2.5 bg-white font-medium min-h-[44px]"
                   >
                     {rawItems.map((it) => (
@@ -675,16 +705,16 @@ export default function ProductionPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                 <div>
                   <label htmlFor="purch-qty" className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                    Quantity (kg) *
+                    Quantity ({purchaseUnit}) *
                   </label>
                   <input
                     id="purch-qty"
                     type="number"
-                    step="0.1"
-                    min="1"
+                    step="0.001"
+                    min="0.001"
                     required
                     value={purchaseQty}
                     onChange={(e) => setPurchaseQty(Number(e.target.value))}
@@ -693,14 +723,32 @@ export default function ProductionPage() {
                 </div>
 
                 <div>
+                  <label htmlFor="purch-unit" className="block text-xs font-bold text-gray-700 uppercase mb-1">
+                    Unit *
+                  </label>
+                  <select
+                    id="purch-unit"
+                    value={purchaseUnit}
+                    onChange={(e) => setPurchaseUnit(e.target.value)}
+                    className="w-full text-sm border border-gray-300 rounded-lg p-2.5 bg-white font-medium min-h-[44px]"
+                  >
+                    {getAllowedUnits(rawItems.find((i) => i.id === purchaseItemId)).map((u) => (
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
                   <label htmlFor="purch-rate" className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                    Rate per kg (₹) *
+                    Rate / {purchaseUnit} (₹) *
                   </label>
                   <input
                     id="purch-rate"
                     type="number"
                     step="0.01"
-                    min="1"
+                    min="0.01"
                     required
                     value={purchaseRateRupees}
                     onChange={(e) => setPurchaseRateRupees(e.target.value)}

@@ -13,7 +13,8 @@ interface ReturnReceiptModalProps {
 
 export function ReturnReceiptModal({ invoice, onClose, onSuccess }: ReturnReceiptModalProps) {
   const [returnQty, setReturnQty] = useState<number>(10);
-  const [remarks, setRemarks] = useState<string>('Customer returned goods physically received into factory inventory.');
+  const [condition, setCondition] = useState<'RESALABLE' | 'DAMAGED' | 'SCRAP'>('RESALABLE');
+  const [remarks, setRemarks] = useState<string>('Customer returned goods physically inspected at factory intake.');
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -48,6 +49,7 @@ export function ReturnReceiptModal({ invoice, onClose, onSuccess }: ReturnReceip
         p_invoice_id: invoice.id,
         p_items: itemsPayload,
         p_remarks: remarks.trim(),
+        p_condition: condition,
       });
 
       if (error) {
@@ -90,16 +92,27 @@ export function ReturnReceiptModal({ invoice, onClose, onSuccess }: ReturnReceip
             </div>
           )}
 
-          <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-xs text-emerald-900 space-y-1">
-            <div className="font-bold flex items-center gap-1.5">
-              <Info className="h-4 w-4 text-emerald-700" />
-              Physical Stock Receipt
+          {condition === 'RESALABLE' ? (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-xs text-emerald-900 space-y-1">
+              <div className="font-bold flex items-center gap-1.5">
+                <Info className="h-4 w-4 text-emerald-700" />
+                Physical Stock Restock (Resalable Quality)
+              </div>
+              <p>
+                Inspected goods are verified in prime condition. This action increases on-hand inventory in the stock ledger and adds a new FIFO cost layer at the allocated dispatch cost.
+              </p>
             </div>
-            <p>
-              This action creates an authentic <strong>Goods Return Receipt</strong> voucher. 
-              It increases on-hand inventory in the stock ledger and adds a new FIFO cost layer at the allocated dispatch cost.
-            </p>
-          </div>
+          ) : (
+            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-900 space-y-1">
+              <div className="font-bold flex items-center gap-1.5">
+                <AlertCircle className="h-4 w-4 text-amber-700" />
+                Damaged / Scrap Write-Off (Quarantine)
+              </div>
+              <p>
+                Goods are damaged or scrapped. This action records an authentic Goods Return Receipt voucher for audit purposes, but does <strong>NOT</strong> add to sellable finished goods inventory.
+              </p>
+            </div>
+          )}
 
           <div className="bg-gray-50 p-3 rounded-lg border border-gray-200 text-xs space-y-1">
             <div className="flex justify-between">
@@ -118,20 +131,38 @@ export function ReturnReceiptModal({ invoice, onClose, onSuccess }: ReturnReceip
             </div>
           </div>
 
-          <div>
-            <label htmlFor="ret-qty" className="block text-xs font-semibold text-gray-700 mb-1">
-              Physically Returned Quantity (Packets) *
-            </label>
-            <input
-              id="ret-qty"
-              type="number"
-              min="1"
-              max={invoice.items?.[0]?.quantity || 150}
-              required
-              value={returnQty}
-              onChange={(e) => setReturnQty(Number(e.target.value))}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-            />
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="ret-qty" className="block text-xs font-semibold text-gray-700 mb-1">
+                Returned Quantity *
+              </label>
+              <input
+                id="ret-qty"
+                type="number"
+                min="1"
+                max={invoice.items?.[0]?.quantity || 150}
+                required
+                value={returnQty}
+                onChange={(e) => setReturnQty(Number(e.target.value))}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="ret-condition" className="block text-xs font-semibold text-gray-700 mb-1">
+                Inspection Condition *
+              </label>
+              <select
+                id="ret-condition"
+                value={condition}
+                onChange={(e) => setCondition(e.target.value as any)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+              >
+                <option value="RESALABLE">Resalable (Restock)</option>
+                <option value="DAMAGED">Damaged (Quarantine)</option>
+                <option value="SCRAP">Scrap (Write Off)</option>
+              </select>
+            </div>
           </div>
 
           <div>
@@ -160,9 +191,15 @@ export function ReturnReceiptModal({ invoice, onClose, onSuccess }: ReturnReceip
             <button
               type="submit"
               disabled={loading}
-              className="px-5 py-2 bg-emerald-700 text-white rounded-lg text-sm font-semibold hover:bg-emerald-800 disabled:opacity-50"
+              className={`px-5 py-2 text-white rounded-lg text-sm font-semibold disabled:opacity-50 ${
+                condition === 'RESALABLE' ? 'bg-emerald-700 hover:bg-emerald-800' : 'bg-amber-700 hover:bg-amber-800'
+              }`}
             >
-              {loading ? 'Receiving...' : 'Receive Return into Stock (Create FIFO Layer)'}
+              {loading
+                ? 'Processing...'
+                : condition === 'RESALABLE'
+                ? 'Receive into Sellable Stock'
+                : 'Record Return Voucher (Write Off)'}
             </button>
           </div>
         </form>
