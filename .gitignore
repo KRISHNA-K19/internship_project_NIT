@@ -11,3 +11,4 @@ supabase/.temp/
 .vscode/
 .idea/
 *.tsbuildinfo
+scratch/

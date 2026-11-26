@@ -2,8 +2,11 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { getCurrentUserProfile } from '../lib/supabaseClient';
-import { UserProfile } from '../lib/types';
+import { useRouter } from 'next/navigation';
+import { supabase, getCurrentUserProfile } from '../lib/supabaseClient';
+import { UserProfile, AppRole } from '../lib/types';
+import { SuzhalLogo } from '../components/SuzhalLogo';
+import { JourneyStrip } from '../components/JourneyStrip';
 import { 
   ShoppingBag, 
   ShieldCheck, 
@@ -11,185 +14,326 @@ import {
   FileSpreadsheet, 
   TrendingUp, 
   ArrowRight, 
-  CheckCircle2, 
   Lock, 
   Smartphone, 
-  Database 
+  Database,
+  UserCheck
 } from 'lucide-react';
+
+const TEST_PERSONAS: { email: string; label: string; role: AppRole; desc: string }[] = [
+  { email: 'admin@vibevault.local', label: 'Factory Admin', role: 'admin', desc: 'Order review, shortage check, GST invoices, dispatch, payments' },
+  { email: 'supervisor@vibevault.local', label: 'Production Supervisor', role: 'production', desc: 'Flour purchase (60 kg) & BOM Murukku run (188 pkts, variances)' },
+  { email: 'salesman_a@vibevault.local', label: 'Salesman A (Tamil Nadu)', role: 'salesman', desc: 'Retailer A 150 pkts mobile order entry & offline sync' },
+  { email: 'salesman_b@vibevault.local', label: 'Salesman B (Karnataka)', role: 'salesman', desc: 'Distributor B 120 pkts order with 32-packet shortage alert' },
+  { email: 'accountant@vibevault.local', label: 'Auditor & Accountant', role: 'accountant', desc: 'GSTR-1, stock movement ledger, batch costing, PDF exports' },
+  { email: 'owner@vibevault.local', label: 'Managing Director (Owner)', role: 'owner', desc: 'Executive KPI dashboard, cost per packet, cash flow' },
+];
 
 export default function HomePage() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [loggingIn, setLoggingIn] = useState<string | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
     getCurrentUserProfile().then(setProfile);
   }, []);
 
+  async function handleFastSignIn(email: string) {
+    try {
+      setLoggingIn(email);
+      await supabase.auth.signOut();
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password: 'Password123!',
+      });
+      if (error) {
+        alert(`Login failed: ${error.message}`);
+        return;
+      }
+      const p = await getCurrentUserProfile();
+      setProfile(p);
+      if (p?.role === 'salesman') router.push('/salesman');
+      else if (p?.role === 'admin') router.push('/admin');
+      else if (p?.role === 'production') router.push('/production');
+      else if (p?.role === 'accountant') router.push('/accountant');
+      else if (p?.role === 'owner') router.push('/owner');
+    } catch (e: any) {
+      alert(`Error signing in: ${e.message}`);
+    } finally {
+      setLoggingIn(null);
+    }
+  }
+
   const portals = [
     {
       title: 'Salesman Mobile Portal',
-      desc: 'Mobile-first field order entry with instant customer search, offline caching in localStorage, and idempotency key duplicate protection.',
+      titleTa: 'விற்பனை நுழைவு',
+      desc: 'Mobile-first field order entry (360px) with instant customer search, offline caching in localStorage, inline shortage alert, and idempotency key duplicate protection.',
       role: 'Salesman',
       href: '/salesman',
       icon: ShoppingBag,
-      color: 'bg-amber-500',
+      railColor: 'thread-rail-gold',
     },
     {
       title: 'Factory Admin Control Center',
-      desc: 'Order review with real-time stock shortage evaluation, atomic approval, printable GST invoices, dispatch, and traceable credit notes.',
+      titleTa: 'தொழிற்சாலை நிர்வாகம்',
+      desc: 'Order queue with real-time stock shortage evaluation, atomic approval, single-page printable GST invoices, dispatch confirmation, and traceable credit notes.',
       role: 'Factory Admin',
       href: '/admin',
       icon: ShieldCheck,
-      color: 'bg-emerald-600',
+      railColor: 'thread-rail',
     },
     {
       title: 'Production Floor & Inward Intake',
-      desc: 'Vendor purchase entry (Flour 60 kg) and BOM-guided batch execution for Murukku 200g with live variance alerts and exact FIFO batch costing.',
+      titleTa: 'உற்பத்தி & கொள்முதல்',
+      desc: 'Material purchase inward (Flour 60 kg) and BOM-guided Murukku batch execution with Standard/Actual/Variance table and exact direct overhead absorption.',
       role: 'Supervisor',
       href: '/production',
       icon: Factory,
-      color: 'bg-orange-600',
+      railColor: 'thread-rail-variance',
     },
     {
       title: 'Auditor & Accounting Registers',
-      desc: 'Read-only GSTR-1 outward tax summary, inward purchase register, source-linked stock ledger, and customer receivables ageing schedule with CSV export.',
+      titleTa: 'கணக்கு & தணிக்கை பதிவேடு',
+      desc: 'Dense 32px tables for GSTR-1 outward tax, inward purchase register, source-linked stock ledger, trace thread drawer, and PDF/CSV export.',
       role: 'Accountant',
       href: '/accountant',
       icon: FileSpreadsheet,
-      color: 'bg-blue-600',
+      railColor: 'thread-rail',
     },
     {
       title: 'Managing Director Overview',
-      desc: 'Executive summary covering available inventory, low-stock safety alerts, yield variance alerts, display cost per packet (₹30.90), and cash flow.',
+      titleTa: 'நிர்வாக இயக்குநர் மேலாண்மை',
+      desc: 'Executive exceptions strip (Karnataka shortage 32, yield −6%, oil +5%), invoiced vs. pending order value, cash collected, and display cost per packet (~₹30.90).',
       role: 'Owner',
       href: '/owner',
       icon: TrendingUp,
-      color: 'bg-purple-600',
+      railColor: 'thread-rail-shortage',
     },
   ];
 
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-12">
       
-      {/* Hero Section */}
-      <div className="bg-gradient-to-br from-amber-900 via-amber-800 to-amber-950 text-white rounded-3xl p-8 sm:p-12 shadow-xl relative overflow-hidden">
-        <div className="max-w-2xl relative z-10 space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-200 text-xs font-semibold uppercase tracking-wider">
-            CDI NIT Tiruchirappalli Internship Prototype
+      {/* Suzhal Section 3.4: Two-Column Hero with Single Gold Spiral Stroke Draw */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center pt-2">
+        
+        {/* Left Column: Suzhal Wordmark Large, Animated 1.2s Spiral Stroke, Exact Tagline */}
+        <div className="lg:col-span-7 space-y-6">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EEF2F9] border border-[#23386B]/20 text-[#23386B] text-xs font-bold uppercase tracking-wider">
+            CDI NIT Trichy Internship Project
           </div>
-          <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-tight">
-            Order-to-Audit Manufacturing System
-          </h1>
-          <p className="text-amber-100/90 text-sm sm:text-base leading-relaxed">
-            A production-ready ERP prototype for a small South Indian packaged food manufacturer. 
-            Engineered with strict PostgreSQL Row Level Security, exact integer paise arithmetic, atomic transactions, and immutable audit ledgers.
+
+          <div>
+            {/* The Signature Suzhal Wordmark Large */}
+            <SuzhalLogo size="hero" showThread={false} />
+
+            {/* Single Gold Spiral Stroke (Draws once over 1.2s via stroke-dashoffset, then rests) */}
+            <div className="w-full max-w-md h-12 my-2 overflow-visible" style={{ maxWidth: '460px', height: '48px' }}>
+              <svg
+                width="460"
+                height="48"
+                viewBox="0 0 460 48"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                className="w-full h-full overflow-visible"
+                style={{ maxWidth: '100%', height: 'auto', maxHeight: '48px' }}
+                aria-hidden="true"
+              >
+                <path
+                  d="M 4 24 Q 60 4 120 24 T 240 24 T 360 20 Q 400 16 430 28 C 445 34 455 24 450 14 C 442 4 424 6 422 18 C 420 30 438 38 450 34"
+                  stroke="#D9A21B"
+                  strokeWidth="3.2"
+                  strokeLinecap="round"
+                  className="animate-spiral-draw"
+                />
+              </svg>
+            </div>
+
+            {/* Official Tamil Tagline (Desktop 1-line, Mobile breaks after commas) */}
+            <p className="font-tamil text-base sm:text-xl font-semibold text-[#1B1F2A] mt-2 leading-relaxed">
+              <span className="hidden sm:inline">
+                கிராமத்து மணம், பாட்டியின் கைப்பக்குவம், அன்பும் மொறுமொறுப்பும்!
+              </span>
+              <span className="inline sm:hidden flex flex-col space-y-1">
+                <span>கிராமத்து மணம்,</span>
+                <span>பாட்டியின் கைப்பக்குவம்,</span>
+                <span>அன்பும் மொறுமொறுப்பும்!</span>
+              </span>
+            </p>
+          </div>
+
+          <p className="text-sm sm:text-base text-[#4A5163] leading-relaxed max-w-xl">
+            A specialized Order-to-Audit food manufacturing system. The single continuous strand of traceability connects raw ingredients directly to batch output, inventory cost layers, GST taxation, dispatch, and financial audit.
           </p>
 
-          <div className="pt-2 flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-3 pt-2">
             {profile ? (
               <Link
                 href={`/${profile.role === 'accountant' ? 'accountant' : profile.role}`}
-                className="inline-flex items-center gap-2 px-6 py-3 bg-amber-500 hover:bg-amber-400 text-gray-900 font-bold rounded-xl shadow-md transition-all text-sm min-h-[44px]"
+                className="inline-flex items-center gap-2 px-6 py-3.5 bg-[#23386B] hover:bg-[#1A2C56] text-white font-bold rounded-xl text-sm transition-colors duration-120 min-h-[48px]"
               >
                 Open My Workspace ({profile.role}) <ArrowRight className="h-4 w-4" />
               </Link>
             ) : (
               <Link
                 href="/login"
-                className="inline-flex items-center gap-2 px-6 py-3 bg-amber-500 hover:bg-amber-400 text-gray-900 font-bold rounded-xl shadow-md transition-all text-sm min-h-[44px]"
+                className="inline-flex items-center gap-2 px-6 py-3.5 bg-[#23386B] hover:bg-[#1A2C56] text-white font-bold rounded-xl text-sm transition-colors duration-120 min-h-[48px]"
               >
-                Sign In to Workspaces <ArrowRight className="h-4 w-4" />
+                <UserCheck className="h-4 w-4" /> Go to Standard Sign In
               </Link>
             )}
             <Link
               href="/accountant"
-              className="inline-flex items-center gap-2 px-6 py-3 bg-white/10 hover:bg-white/20 text-white font-semibold rounded-xl border border-white/20 transition-all text-sm min-h-[44px]"
+              className="inline-flex items-center gap-2 px-6 py-3.5 bg-white hover:bg-[#F6F4EF] text-[#23386B] font-bold rounded-xl border border-[#23386B] text-sm transition-colors duration-120 min-h-[48px]"
             >
-              Auditor View
+              Auditor Trace Register
             </Link>
           </div>
         </div>
-      </div>
 
-      {/* Role Workspaces Grid */}
-      <div>
-        <div className="mb-6">
-          <h2 className="text-2xl font-black text-gray-900 tracking-tight">Role-Based Workspaces</h2>
-          <p className="text-xs text-gray-600 mt-1">
-            Access controls and permissions are enforced at both application layer and PostgreSQL RLS.
+        {/* Right Column: 1-Click Evaluation Sign-in Card */}
+        <div className="lg:col-span-5">
+          <div className="suzhal-card p-6 border border-[#E2E4E9] thread-rail">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E2E4E9]">
+              <div>
+                <h2 className="text-base font-bold text-[#1B1F2A]">1-Click Persona Sign-In</h2>
+                <p className="text-xs text-[#4A5163] mt-0.5">
+                  Select any persona to inspect role workflows and verified benchmark state.
+                </p>
+              </div>
+              <span className="font-mono text-[10px] bg-[#EEF2F9] text-[#23386B] px-2 py-0.5 rounded font-bold">
+                EVALUATION
+              </span>
+            </div>
+
+            <div className="mt-4 space-y-2.5">
+              {TEST_PERSONAS.map((persona) => {
+                const isLogging = loggingIn === persona.email;
+                return (
+                  <button
+                    key={persona.email}
+                    onClick={() => handleFastSignIn(persona.email)}
+                    disabled={!!loggingIn}
+                    className="w-full text-left p-3 rounded-lg border border-[#E2E4E9] hover:border-[#23386B] hover:bg-[#EEF2F9]/50 transition-all duration-120 flex items-center justify-between group min-h-[48px]"
+                  >
+                    <div className="pr-2">
+                      <div className="text-xs font-bold text-[#1B1F2A] group-hover:text-[#23386B] flex items-center gap-1.5">
+                        <span>{persona.label}</span>
+                        <span className="text-[10px] uppercase font-mono px-1.5 py-0.2 rounded bg-gray-100 text-[#4A5163]">
+                          {persona.role}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#4A5163] mt-0.5 line-clamp-1">
+                        {persona.desc}
+                      </p>
+                    </div>
+                    <ArrowRight className="h-4 w-4 text-[#D9A21B] group-hover:translate-x-1 transition-transform shrink-0" />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      {/* Suzhal Section 3.4: The Four-Node Journey Strip */}
+      <section className="bg-white rounded-xl border border-[#E2E4E9] p-6 shadow-none">
+        <div className="text-center mb-2">
+          <span className="text-xs font-bold font-tamil text-[#23386B] uppercase tracking-wider">
+            தடமறிதல் பயணம் • Traceability Thread
+          </span>
+          <p className="text-xs text-[#4A5163]">
+            Continuous strand connecting raw procurement, production variance, packaging, and dispatch.
+          </p>
+        </div>
+        <JourneyStrip currentStep={4} />
+      </section>
+
+      {/* Role-Based Workspaces Grid */}
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-xl font-bold text-[#1B1F2A]">Role-Based Workspaces</h2>
+          <p className="text-xs text-[#4A5163] mt-0.5">
+            PostgreSQL Row Level Security and atomic stored procedures enforce access boundaries.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {portals.map((p) => {
             const Icon = p.icon;
             return (
               <Link
                 key={p.href}
                 href={p.href}
-                className="bg-white rounded-2xl p-6 border border-gray-200 hover:border-amber-400 hover:shadow-lg transition-all flex flex-col justify-between group"
+                className={`suzhal-card p-5 ${p.railColor} hover:border-[#23386B] transition-colors duration-120 flex flex-col justify-between group`}
               >
                 <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className={`h-12 w-12 rounded-xl ${p.color} text-white flex items-center justify-center shadow-sm`}>
-                      <Icon className="h-6 w-6" />
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="w-10 h-10 rounded-lg bg-[#EEF2F9] text-[#23386B] flex items-center justify-center font-bold">
+                      <Icon className="h-5 w-5" />
                     </div>
-                    <span className="text-xs font-bold text-gray-400 uppercase tracking-wider group-hover:text-amber-700">
+                    <span className="text-[11px] font-bold text-[#4A5163] uppercase tracking-wider font-mono">
                       {p.role}
                     </span>
                   </div>
 
-                  <h3 className="text-lg font-bold text-gray-900 mb-2 group-hover:text-amber-900 transition-colors">
+                  <div className="font-tamil font-bold text-xs text-[#23386B] mb-0.5">
+                    {p.titleTa}
+                  </div>
+                  <h3 className="text-base font-bold text-[#1B1F2A] mb-1.5 group-hover:text-[#23386B] transition-colors">
                     {p.title}
                   </h3>
-                  <p className="text-xs text-gray-600 leading-relaxed">
+                  <p className="text-xs text-[#4A5163] leading-relaxed">
                     {p.desc}
                   </p>
                 </div>
 
-                <div className="mt-6 pt-4 border-t border-gray-100 flex items-center justify-between text-xs font-bold text-amber-700 group-hover:text-amber-800">
+                <div className="mt-5 pt-3 border-t border-[#E2E4E9] flex items-center justify-between text-xs font-bold text-[#23386B]">
                   <span>Enter Workspace</span>
-                  <ArrowRight className="h-4 w-4 transform group-hover:translate-x-1 transition-transform" />
+                  <ArrowRight className="h-4 w-4 text-[#D9A21B] group-hover:translate-x-1 transition-transform" />
                 </div>
               </Link>
             );
           })}
         </div>
-      </div>
+      </section>
 
-      {/* Benchmark Specifications and Technical Guarantees */}
-      <section className="bg-white rounded-2xl p-6 sm:p-8 border border-gray-200 shadow-sm space-y-4">
-        <h2 className="text-lg font-bold text-gray-900">Benchmark Specifications Verified</h2>
+      {/* Technical Guarantees & Costing Summary */}
+      <section className="bg-white rounded-xl p-6 border border-[#E2E4E9] space-y-4">
+        <h2 className="text-base font-bold text-[#1B1F2A]">System Guarantees & Accounting Invariants</h2>
         
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-          <div className="p-4 bg-gray-50 rounded-xl border border-gray-200 space-y-1">
-            <span className="font-bold text-gray-900 block flex items-center gap-1.5">
-              <Database className="h-4 w-4 text-amber-600" /> Exact Integer Arithmetic
+          <div className="p-4 bg-[#F6F4EF] rounded-lg border border-[#E2E4E9] space-y-1">
+            <span className="font-bold text-[#1B1F2A] flex items-center gap-1.5">
+              <Database className="h-4 w-4 text-[#23386B]" /> Exact Integer Arithmetic
             </span>
-            <p className="text-gray-600 leading-relaxed">
-              All currency stored and calculated in integer paise (`BIGINT`). Zero roundoff errors or floating point drift across FIFO cost layers.
+            <p className="text-[#4A5163] leading-relaxed">
+              All currency stored and processed in 64-bit integer paise (`BIGINT`). Zero floating point rounding error across FIFO layers and GST invoices.
             </p>
           </div>
 
-          <div className="p-4 bg-gray-50 rounded-xl border border-gray-200 space-y-1">
-            <span className="font-bold text-gray-900 block flex items-center gap-1.5">
-              <Lock className="h-4 w-4 text-emerald-600" /> Atomic Transaction Engine
+          <div className="p-4 bg-[#F6F4EF] rounded-lg border border-[#E2E4E9] space-y-1">
+            <span className="font-bold text-[#1B1F2A] flex items-center gap-1.5">
+              <Lock className="h-4 w-4 text-[#1E7A4C]" /> PENDING_STOCK Enforcement
             </span>
-            <p className="text-gray-600 leading-relaxed">
-              Order approval, inventory allocation, invoice generation, dispatch, and physical returns execute via atomic PostgreSQL RPCs.
+            <p className="text-[#4A5163] leading-relaxed">
+              Orders with shortages (Distributor B: 120 requested, 88 available, short 32) are strictly blocked from invoicing, dispatch, or payments at the DB trigger level.
             </p>
           </div>
 
-          <div className="p-4 bg-gray-50 rounded-xl border border-gray-200 space-y-1">
-            <span className="font-bold text-gray-900 block flex items-center gap-1.5">
-              <Smartphone className="h-4 w-4 text-blue-600" /> Offline Sync & Idempotency
+          <div className="p-4 bg-[#F6F4EF] rounded-lg border border-[#E2E4E9] space-y-1">
+            <span className="font-bold text-[#1B1F2A] flex items-center gap-1.5">
+              <Smartphone className="h-4 w-4 text-[#D9A21B]" /> Offline Queue & Idempotency
             </span>
-            <p className="text-gray-600 leading-relaxed">
-              Field orders persist offline in local storage and sync safely with idempotent UUID keys, preventing duplicate orders during network drops.
+            <p className="text-[#4A5163] leading-relaxed">
+              Salesman orders persist in localStorage when offline and sync safely using UUID idempotency keys, eliminating repeat duplicate bookings.
             </p>
           </div>
         </div>
       </section>
 
-    </main>
+    </div>
   );
 }

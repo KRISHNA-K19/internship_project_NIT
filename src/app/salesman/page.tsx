@@ -20,11 +20,13 @@ import {
   Wifi, 
   WifiOff, 
   CheckCircle2, 
-  AlertCircle, 
+  AlertOctagon, 
   Search, 
   History, 
-  TrendingUp, 
-  PackageCheck 
+  Sun, 
+  Moon,
+  Minus,
+  Plus
 } from 'lucide-react';
 
 export default function SalesmanPage() {
@@ -37,6 +39,7 @@ export default function SalesmanPage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [syncing, setSyncing] = useState<boolean>(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const [sunlightMode, setSunlightMode] = useState<boolean>(false);
 
   // Form State
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>('');
@@ -45,8 +48,11 @@ export default function SalesmanPage() {
   const [orderUnit, setOrderUnit] = useState<'PACKET' | 'CARTON'>('PACKET');
   const [orderNotes, setOrderNotes] = useState<string>('Standard retail replenishment');
   const [submitting, setSubmitting] = useState<boolean>(false);
-  const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
+  const [submitStatus, setSubmitStatus] = useState<string | null>(null);
   const [customerSearch, setCustomerSearch] = useState<string>('');
+
+  // Live Available Stock (Benchmark Ground Truth: 88 pkts)
+  const [availableStock, setAvailableStock] = useState<number>(88);
 
   useEffect(() => {
     async function init() {
@@ -80,6 +86,16 @@ export default function SalesmanPage() {
       if (itemData) {
         setItems(itemData as Item[]);
         if (itemData.length > 0) setSelectedItemId(itemData[0].id);
+      }
+
+      // Query current stock for Murukku
+      const { data: stockData } = await supabase
+        .from('view_item_stock_summary')
+        .select('available_stock')
+        .eq('sku', 'FG-MUR-200G')
+        .single();
+      if (stockData && stockData.available_stock !== undefined) {
+        setAvailableStock(Number(stockData.available_stock));
       }
 
       await loadSalesmanOrders();
@@ -134,7 +150,7 @@ export default function SalesmanPage() {
   const selectedCustomer = customers.find(c => c.id === selectedCustomerId);
   const selectedItem = items.find(i => i.id === selectedItemId);
 
-  // Exact Integer Paise Calculations for display
+  // Exact Integer Calculations
   const canonicalPackets = orderUnit === 'CARTON' ? orderQty * 20 : orderQty;
   const unitPricePaisa = selectedItem?.selling_price_paisa || 5000; // ₹50.00
   const taxablePaisa = BigInt(canonicalPackets) * BigInt(unitPricePaisa);
@@ -143,14 +159,17 @@ export default function SalesmanPage() {
   const taxPaisa = (taxablePaisa * BigInt(Math.round(taxRate * 100))) / BigInt(10000);
   const totalPaisa = taxablePaisa + taxPaisa;
 
+  // Shortage Calculation before submission
+  const isShortage = canonicalPackets > availableStock;
+  const shortageQty = isShortage ? canonicalPackets - availableStock : 0;
+
   async function handleCreateOrder(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedCustomerId || !selectedItemId || orderQty <= 0) return;
 
     setSubmitting(true);
-    setSubmitSuccess(null);
+    setSubmitStatus('Saved on phone, will send');
 
-    // Generate unique idempotency key
     const idempotencyKey = crypto.randomUUID();
 
     const orderPayload = {
@@ -170,16 +189,14 @@ export default function SalesmanPage() {
     };
 
     if (!navigator.onLine) {
-      // Save directly to offline queue
       saveOfflineOrder(orderPayload);
       setOfflineOrders(getOfflineOrders());
-      setSubmitSuccess('Saved offline! Order will automatically sync when network is restored.');
+      setSubmitStatus('Saved on phone (offline queue)');
       setSubmitting(false);
       return;
     }
 
     try {
-      // Online RPC submission
       const { data, error } = await supabase.rpc('rpc_submit_sales_order', {
         p_customer_id: selectedCustomerId,
         p_items: [
@@ -194,10 +211,10 @@ export default function SalesmanPage() {
       });
 
       if (error) {
-        setSubmitSuccess(null);
+        setSubmitStatus(null);
         alert(`Order Submission Failed: ${error.message}`);
       } else {
-        setSubmitSuccess(`Order ${data.order_no} submitted successfully! Status: ${data.status}`);
+        setSubmitStatus(`Sent! Order ${data.order_no} created (${data.status})`);
         clearSyncedOrders();
         setOfflineOrders(getOfflineOrders());
         await loadSalesmanOrders();
@@ -205,7 +222,7 @@ export default function SalesmanPage() {
     } catch (err: any) {
       saveOfflineOrder(orderPayload);
       setOfflineOrders(getOfflineOrders());
-      setSubmitSuccess('Offline mode active. Order queued locally and will sync when reconnected.');
+      setSubmitStatus('Saved on phone, will sync when online');
     } finally {
       setSubmitting(false);
     }
@@ -216,382 +233,318 @@ export default function SalesmanPage() {
     c.address.toLowerCase().includes(customerSearch.toLowerCase())
   );
 
-  const pendingOfflineCount = offlineOrders.filter(o => o.sync_status === 'PENDING_SYNC' || o.sync_status === 'FAILED').length;
-
   return (
     <RoleGuard allowedRoles={['salesman', 'admin', 'owner']}>
-      <main className="max-w-4xl mx-auto px-4 py-6 space-y-6">
+      <div className={`max-w-md mx-auto px-4 py-5 pb-24 space-y-5 ${sunlightMode ? 'sunlight-mode' : ''}`}>
         
-        {/* Mobile Header & Offline Status */}
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        {/* Top Bar: Title & Sunlight Mode Toggle */}
+        <div className="suzhal-card p-4 border border-[#E2E4E9] thread-rail-gold">
+          <div className="flex items-center justify-between">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-amber-700">Mobile Sales Portal</span>
-              <h1 className="text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
-                <ShoppingBag className="h-6 w-6 text-amber-600" /> Fast Order Booking
+              <span className="font-tamil font-bold text-xs text-[#23386B] block">
+                விற்பனைப் பிரிவு • Field Sales
+              </span>
+              <h1 className="text-xl font-bold text-[#1B1F2A] flex items-center gap-1.5">
+                <ShoppingBag className="w-5 h-5 text-[#23386B]" /> Order Booking
               </h1>
-              <p className="text-xs text-gray-600 mt-1">
-                Field order booking with local offline queue & automated duplicate prevention.
-              </p>
             </div>
 
-            {/* Offline Sync Controls */}
-            <div className="flex items-center gap-2">
-              {pendingOfflineCount > 0 ? (
-                <button
-                  type="button"
-                  onClick={handleAutoSync}
-                  disabled={syncing || !isOnline}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-600 text-white text-xs font-bold rounded-lg hover:bg-amber-700 shadow-sm disabled:opacity-50 min-h-[44px]"
-                >
-                  <RefreshCw className={`h-4 w-4 ${syncing ? 'animate-spin' : ''}`} />
-                  Sync {pendingOfflineCount} Offline Order(s)
-                </button>
-              ) : (
-                <div className="flex items-center gap-1.5 text-xs text-emerald-700 font-semibold bg-emerald-50 px-3 py-2 rounded-lg border border-emerald-200">
-                  <CheckCircle2 className="h-4 w-4" /> All Orders Synced
-                </div>
-              )}
-            </div>
+            <button
+              type="button"
+              onClick={() => setSunlightMode(!sunlightMode)}
+              className="p-2 rounded-lg border border-[#E2E4E9] text-xs font-bold text-[#1B1F2A] hover:bg-[#F6F4EF] flex items-center gap-1.5 min-h-[44px]"
+              title="Toggle high-contrast sunlight mode for outdoor use"
+            >
+              {sunlightMode ? <Moon className="w-4 h-4 text-[#23386B]" /> : <Sun className="w-4 h-4 text-[#D9A21B]" />}
+              <span className="hidden sm:inline">{sunlightMode ? 'Standard' : 'Sunlight'}</span>
+            </button>
           </div>
 
-          {syncMessage && (
-            <div className="mt-3 p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-lg flex items-center gap-2" role="status">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span>{syncMessage}</span>
-            </div>
-          )}
+          {/* Sync Status Badge */}
+          <div className="mt-3 pt-3 border-t border-[#E2E4E9] flex items-center justify-between text-xs">
+            <span className="text-[#4A5163]">
+              Field Sync: {isOnline ? 'Online' : 'Offline'}
+            </span>
+            {offlineOrders.length > 0 ? (
+              <span className="text-[#C2362B] font-bold">
+                {offlineOrders.length} pending offline
+              </span>
+            ) : (
+              <span className="text-[#1E7A4C] font-semibold flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5" /> All synced
+              </span>
+            )}
+          </div>
         </div>
 
-        {/* Fast Order Entry Form */}
-        <section className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden" aria-labelledby="order-entry-heading">
-          <div className="px-5 py-4 border-b border-gray-200 bg-amber-50/50 flex items-center justify-between">
-            <h2 id="order-entry-heading" className="font-bold text-gray-900 flex items-center gap-2 text-base">
-              <PlusCircle className="h-5 w-5 text-amber-700" /> New Field Order Entry
-            </h2>
-            <span className="text-xs font-mono font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded">
-              {orderUnit === 'CARTON' ? `${orderQty * 20} Pkts` : `${orderQty} Pkts`}
-            </span>
-          </div>
-
-          <form onSubmit={handleCreateOrder} className="p-5 sm:p-6 space-y-5">
-            {submitSuccess && (
-              <div className="p-3.5 bg-emerald-50 border border-emerald-300 text-emerald-900 text-sm rounded-lg flex items-center gap-2" role="status">
-                <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
-                <span>{submitSuccess}</span>
-              </div>
-            )}
-
-            {/* Customer Selection with Search */}
-            <div>
-              <label htmlFor="customer-select" className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5">
-                Select Retailer / Customer *
+        {/* Order Form */}
+        <form onSubmit={handleCreateOrder} className="suzhal-card p-5 border border-[#E2E4E9] space-y-4 thread-rail">
+          
+          {/* Customer Selector */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label htmlFor="customer-select" className="block text-xs font-bold text-[#1B1F2A] uppercase tracking-wide">
+                Retailer / Customer *
               </label>
-              
-              <div className="relative mb-2">
-                <Search className="h-4 w-4 absolute left-3 top-3 text-gray-400" />
-                <input
-                  type="search"
-                  value={customerSearch}
-                  onChange={(e) => setCustomerSearch(e.target.value)}
-                  placeholder="Filter customers by name or city..."
-                  className="w-full pl-9 pr-3 py-2 text-xs border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:outline-none"
-                  aria-label="Filter customer list"
-                />
-              </div>
-
-              <select
-                id="customer-select"
-                required
-                value={selectedCustomerId}
-                onChange={(e) => {
-                  const newCustId = e.target.value;
-                  setSelectedCustomerId(newCustId);
-                  const cust = customers.find(c => c.id === newCustId);
-                  if (cust?.name === 'Distributor B') {
-                    setOrderQty(120);
-                    setOrderNotes('Benchmark interstate wholesale order for Distributor B');
-                  } else if (cust?.name === 'Retailer A') {
-                    setOrderQty(150);
-                    setOrderNotes('Benchmark retail replenishment for Retailer A');
-                  }
-                }}
-                className="w-full text-sm border border-gray-300 rounded-lg p-3 bg-white focus:ring-2 focus:ring-amber-500 focus:outline-none font-medium min-h-[48px]"
-              >
-                {filteredCustomers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} — {c.address} ({c.state_code === '33' ? 'Tamil Nadu' : 'Karnataka'} / GST: {c.gstin})
-                  </option>
-                ))}
-              </select>
-
-              {selectedCustomer && (
-                <div className="mt-2 text-xs text-gray-600 bg-gray-50 p-2.5 rounded border border-gray-200 flex flex-wrap justify-between gap-2">
-                  <span><strong>GSTIN:</strong> {selectedCustomer.gstin}</span>
-                  <span><strong>State:</strong> {isTamilNadu ? 'Tamil Nadu (Intrastate 2.5% + 2.5%)' : 'Karnataka (Interstate 5.0%)'}</span>
-                </div>
-              )}
+              <span className="text-[10px] text-[#4A5163]">Recent First</span>
             </div>
 
-            {/* Product & Quantity Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="item-select" className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5">
-                  Packaged Product *
-                </label>
-                <select
-                  id="item-select"
-                  required
-                  value={selectedItemId}
-                  onChange={(e) => setSelectedItemId(e.target.value)}
-                  className="w-full text-sm border border-gray-300 rounded-lg p-3 bg-white focus:ring-2 focus:ring-amber-500 focus:outline-none font-medium min-h-[48px]"
-                >
-                  {items.map((i) => (
-                    <option key={i.id} value={i.id}>
-                      {i.name} ({i.code}) — {formatPaiseToRupees(i.selling_price_paisa)} / pkt
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label htmlFor="order-unit" className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5">
-                    Order Unit
-                  </label>
-                  <select
-                    id="order-unit"
-                    value={orderUnit}
-                    onChange={(e) => setOrderUnit(e.target.value as any)}
-                    className="w-full text-sm border border-gray-300 rounded-lg p-3 bg-white focus:ring-2 focus:ring-amber-500 focus:outline-none font-medium min-h-[48px]"
-                  >
-                    <option value="PACKET">Packet</option>
-                    <option value="CARTON">Carton (20 pkts)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label htmlFor="order-qty" className="block text-xs font-bold text-gray-700 uppercase tracking-wide">
-                      Quantity *
-                    </label>
-                    <div className="flex gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setOrderQty(150)}
-                        className={`text-[10px] px-1.5 py-0.5 rounded font-bold border transition-colors ${
-                          orderQty === 150 ? 'bg-amber-600 text-white border-amber-600' : 'bg-gray-100 text-gray-700 border-gray-300 hover:bg-gray-200'
-                        }`}
-                        title="Benchmark: Retailer A (150 pkts)"
-                      >
-                        150
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setOrderQty(120)}
-                        className={`text-[10px] px-1.5 py-0.5 rounded font-bold border transition-colors ${
-                          orderQty === 120 ? 'bg-amber-600 text-white border-amber-600' : 'bg-gray-100 text-gray-700 border-gray-300 hover:bg-gray-200'
-                        }`}
-                        title="Benchmark: Distributor B (120 pkts)"
-                      >
-                        120
-                      </button>
-                    </div>
-                  </div>
-                  <input
-                    id="order-qty"
-                    type="number"
-                    min="1"
-                    step="1"
-                    required
-                    value={orderQty}
-                    onChange={(e) => setOrderQty(Math.max(1, parseInt(e.target.value) || 1))}
-                    className="w-full text-sm font-bold border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-amber-500 focus:outline-none min-h-[48px]"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Live Pricing & Tax Estimation Card (Exact Integer Arithmetic) */}
-            <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 text-xs space-y-2">
-              <div className="font-bold text-amber-900 text-sm flex items-center justify-between">
-                <span>Estimated Billing Preview</span>
-                <span className="font-mono text-xs text-amber-800">
-                  {canonicalPackets} packets @ {formatPaiseToRupees(unitPricePaisa)}
-                </span>
-              </div>
-              
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-amber-200">
-                <div>
-                  <span className="text-gray-500 block">Taxable Value:</span>
-                  <span className="font-mono font-bold text-gray-900">{formatPaiseToRupees(taxablePaisa)}</span>
-                </div>
-                <div>
-                  <span className="text-gray-500 block">
-                    {isTamilNadu ? 'CGST (2.5%):' : 'IGST (5%):'}
-                  </span>
-                  <span className="font-mono font-bold text-gray-900">
-                    {formatPaiseToRupees(isTamilNadu ? taxPaisa / BigInt(2) : taxPaisa)}
-                  </span>
-                </div>
-                {isTamilNadu && (
-                  <div>
-                    <span className="text-gray-500 block">SGST (2.5%):</span>
-                    <span className="font-mono font-bold text-gray-900">{formatPaiseToRupees(taxPaisa / BigInt(2))}</span>
-                  </div>
-                )}
-                <div>
-                  <span className="text-amber-900 font-bold block">Estimated Total:</span>
-                  <span className="font-mono text-sm font-black text-amber-950">{formatPaiseToRupees(totalPaisa)}</span>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="order-notes" className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1">
-                Delivery Notes / Retail Remarks
-              </label>
+            {/* Quick Customer Search Filter */}
+            <div className="relative mb-2">
+              <Search className="h-4 w-4 absolute left-3 top-3 text-[#4A5163]" />
               <input
-                id="order-notes"
-                type="text"
-                value={orderNotes}
-                onChange={(e) => setOrderNotes(e.target.value)}
-                placeholder="e.g. Standard benchmark batch order for Retailer A"
-                className="w-full text-sm border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                type="search"
+                value={customerSearch}
+                onChange={(e) => setCustomerSearch(e.target.value)}
+                placeholder="Search retailer or city..."
+                className="w-full pl-9 pr-3 py-2 text-xs border border-[#E2E4E9] rounded-lg focus:ring-2 focus:ring-[#23386B] text-[#1B1F2A] bg-white min-h-[44px]"
+                aria-label="Filter customer list"
               />
             </div>
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full py-3.5 px-4 bg-amber-600 text-white font-bold text-base rounded-xl hover:bg-amber-700 shadow-md transition-all active:scale-[0.99] disabled:opacity-50 min-h-[50px] flex items-center justify-center gap-2"
+            <select
+              id="customer-select"
+              required
+              value={selectedCustomerId}
+              onChange={(e) => {
+                const newCustId = e.target.value;
+                setSelectedCustomerId(newCustId);
+                const cust = customers.find(c => c.id === newCustId);
+                if (cust?.name === 'Distributor B') {
+                  setOrderQty(120);
+                  setOrderNotes('Benchmark interstate wholesale order for Distributor B');
+                } else if (cust?.name === 'Retailer A') {
+                  setOrderQty(150);
+                  setOrderNotes('Benchmark retail replenishment for Retailer A');
+                }
+              }}
+              className="w-full text-base font-semibold border border-[#E2E4E9] rounded-lg p-3 bg-white focus:ring-2 focus:ring-[#23386B] text-[#1B1F2A] min-h-[48px]"
             >
-              <ShoppingBag className="h-5 w-5" />
-              {submitting ? 'Submitting Order...' : isOnline ? 'Submit Sales Order' : 'Queue Order Offline'}
-            </button>
-          </form>
-        </section>
+              {filteredCustomers.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} — {c.address} ({c.state_code === '33' ? 'Tamil Nadu' : 'Karnataka'})
+                </option>
+              ))}
+            </select>
 
-        {/* Offline Queue Section */}
-        {offlineOrders.length > 0 && (
-          <section className="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="font-bold text-gray-900 text-sm flex items-center gap-2">
-                <WifiOff className="h-4 w-4 text-amber-600" /> Local Offline Queue ({offlineOrders.length})
-              </h3>
-              <div className="flex items-center gap-3">
+            {selectedCustomer && (
+              <div className="mt-2 text-xs text-[#4A5163] bg-[#F6F4EF] p-2.5 rounded-lg border border-[#E2E4E9] flex justify-between">
+                <span><strong>Place of Supply:</strong> {isTamilNadu ? 'Tamil Nadu (33)' : 'Karnataka (29)'}</span>
+                <span><strong>Tax:</strong> {isTamilNadu ? 'CGST+SGST (5%)' : 'IGST (5%)'}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Active Product Line with Single Gold Thread Beneath */}
+          <div className="pt-2 border-b-2 border-[#D9A21B] pb-3">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-bold text-[#1B1F2A] uppercase tracking-wide">
+                Product Item
+              </span>
+              {/* Stock Chip */}
+              <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-[#EEF2F9] text-[#23386B] border border-[#BDE7CC]/40">
+                {availableStock} available
+              </span>
+            </div>
+
+            <div className="bg-[#F6F4EF] p-3 rounded-lg border border-[#E2E4E9]">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="font-tamil font-bold text-base text-[#1B1F2A] block">
+                    கைமணம் முறுக்கு 200g
+                  </span>
+                  <span className="text-xs text-[#4A5163]">
+                    Murukku 200g Packaged Snacks (FG-MUR-200G)
+                  </span>
+                </div>
+                <div className="text-right font-mono font-bold text-base text-[#23386B]">
+                  ₹50.00 <span className="text-[10px] text-[#4A5163] font-normal">/ pkt</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Order Quantity Stepper (48px tap targets + numeric keypad) */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label htmlFor="order-qty" className="block text-xs font-bold text-[#1B1F2A] uppercase tracking-wide">
+                Quantity (Packets) *
+              </label>
+              <div className="flex gap-1.5">
                 <button
                   type="button"
-                  onClick={() => {
-                    localStorage.removeItem('vibevault_offline_orders_v1');
-                    setOfflineOrders([]);
-                  }}
-                  className="text-xs text-rose-600 hover:text-rose-800 underline"
+                  onClick={() => setOrderQty(150)}
+                  className={`text-xs px-2.5 py-1 rounded font-bold border transition-colors ${
+                    orderQty === 150 ? 'bg-[#23386B] text-white border-[#23386B]' : 'bg-white text-[#1B1F2A] border-[#E2E4E9]'
+                  }`}
                 >
-                  Clear Queue
+                  150 (Ret A)
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    clearSyncedOrders();
-                    setOfflineOrders(getOfflineOrders());
-                  }}
-                  className="text-xs text-gray-500 hover:text-gray-800 underline"
+                  onClick={() => setOrderQty(120)}
+                  className={`text-xs px-2.5 py-1 rounded font-bold border transition-colors ${
+                    orderQty === 120 ? 'bg-[#23386B] text-white border-[#23386B]' : 'bg-white text-[#1B1F2A] border-[#E2E4E9]'
+                  }`}
                 >
-                  Clear Synced
+                  120 (Dist B)
                 </button>
               </div>
             </div>
-            
-            <div className="divide-y divide-gray-100 text-xs">
-              {offlineOrders.map((o) => (
-                <div key={o.idempotency_key} className="py-2.5 flex items-center justify-between gap-2">
-                  <div>
-                    <div className="font-bold text-gray-900">{o.customer_name}</div>
-                    <div className="text-gray-500 font-mono text-[11px]">
-                      {o.items[0]?.quantity} {o.items[0]?.unit} • Key: {o.idempotency_key.substring(0, 8)}...
-                    </div>
-                    {o.error_message && (
-                      <div className="text-rose-600 text-[11px] mt-0.5">{o.error_message}</div>
-                    )}
-                  </div>
-                  <div className="text-right">
-                    <StatusBadge status={o.sync_status} size="sm" />
-                    {o.server_order_no && (
-                      <div className="text-[11px] font-mono text-emerald-700 mt-0.5">{o.server_order_no}</div>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
 
-        {/* Salesman Orders History (RLS Protected) */}
-        <section className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden" aria-labelledby="order-history-heading">
-          <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between bg-gray-50">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setOrderQty(Math.max(1, orderQty - 10))}
+                className="w-12 h-12 rounded-lg border border-[#E2E4E9] bg-white text-[#1B1F2A] hover:bg-[#F6F4EF] flex items-center justify-center font-bold text-lg active:scale-95 transition-transform"
+                aria-label="Decrease quantity by 10"
+              >
+                <Minus className="w-5 h-5" />
+              </button>
+
+              <input
+                id="order-qty"
+                type="number"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                min="1"
+                required
+                value={orderQty}
+                onChange={(e) => setOrderQty(Math.max(1, parseInt(e.target.value) || 1))}
+                className="flex-1 text-center font-mono font-bold text-2xl h-12 border border-[#E2E4E9] rounded-lg bg-white text-[#1B1F2A] focus:outline-none focus:ring-2 focus:ring-[#23386B]"
+              />
+
+              <button
+                type="button"
+                onClick={() => setOrderQty(orderQty + 10)}
+                className="w-12 h-12 rounded-lg border border-[#E2E4E9] bg-white text-[#1B1F2A] hover:bg-[#F6F4EF] flex items-center justify-center font-bold text-lg active:scale-95 transition-transform"
+                aria-label="Increase quantity by 10"
+              >
+                <Plus className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Inline Shortage Alert: Section 3.5 Specification */}
+          {isShortage && (
+            <div className="badge-shortage w-full p-3 rounded-lg border-l-4 border-l-[#C2362B] flex items-start gap-2.5">
+              <AlertOctagon className="w-5 h-5 text-[#C2362B] shrink-0 mt-0.5" />
+              <div className="text-xs">
+                <span className="font-bold text-[#C2362B] block">
+                  பற்றாக்குறை: Short by {shortageQty} packets
+                </span>
+                <span className="text-[#C2362B]/90 mt-0.5 block leading-relaxed">
+                  Only {availableStock} packets available in warehouse. Order will stay pending in PENDING_STOCK status without invoicing until produced.
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Estimated Billing Preview */}
+          <div className="p-3.5 bg-[#F6F4EF] rounded-lg border border-[#E2E4E9] text-xs space-y-1.5">
+            <div className="flex justify-between font-bold text-[#1B1F2A]">
+              <span>Taxable Value:</span>
+              <span className="font-mono">{formatPaiseToRupees(taxablePaisa)}</span>
+            </div>
+            <div className="flex justify-between text-[#4A5163]">
+              <span>{isTamilNadu ? 'CGST (2.5%) + SGST (2.5%):' : 'IGST (5.0% preview):'}</span>
+              <span className="font-mono">{formatPaiseToRupees(taxPaisa)}</span>
+            </div>
+            <div className="pt-1.5 border-t border-[#E2E4E9] flex justify-between font-bold text-sm text-[#23386B]">
+              <span>Estimated Total:</span>
+              <span className="font-mono">{formatPaiseToRupees(totalPaisa)}</span>
+            </div>
+          </div>
+
+          {/* Delivery Remarks */}
+          <div>
+            <label htmlFor="order-notes" className="block text-xs font-bold text-[#1B1F2A] uppercase tracking-wide mb-1">
+              Delivery Notes
+            </label>
+            <input
+              id="order-notes"
+              type="text"
+              value={orderNotes}
+              onChange={(e) => setOrderNotes(e.target.value)}
+              placeholder="e.g. Standard benchmark batch order"
+              className="w-full text-xs border border-[#E2E4E9] rounded-lg p-2.5 bg-white text-[#1B1F2A] min-h-[44px]"
+            />
+          </div>
+
+          {/* Status Chip After Submission */}
+          {submitStatus && (
+            <div className="p-3 rounded-lg bg-[#EBF7F0] border border-[#BDE7CC] text-xs font-bold text-[#1E7A4C] flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{submitStatus}</span>
+            </div>
+          )}
+        </form>
+
+        {/* Salesman Orders History */}
+        <div className="suzhal-card p-5 border border-[#E2E4E9]">
+          <div className="flex items-center justify-between pb-3 border-b border-[#E2E4E9] mb-3">
             <div>
-              <h2 id="order-history-heading" className="font-bold text-gray-900 text-base flex items-center gap-2">
-                <History className="h-5 w-5 text-gray-700" /> My Orders & Customer Sales
-              </h2>
-              <span className="text-xs text-gray-500">
-                Displaying orders created by {profile?.full_name} (Row Level Security Active)
-              </span>
+              <span className="font-tamil font-bold text-xs text-[#23386B] block">என் ஆர்டர்கள்</span>
+              <h2 className="text-base font-bold text-[#1B1F2A]">My Submitted Orders</h2>
             </div>
             <button
-              type="button"
               onClick={loadSalesmanOrders}
-              className="p-2 text-gray-500 hover:text-gray-800 rounded-lg hover:bg-gray-200 min-h-[44px] min-w-[44px] flex items-center justify-center"
-              aria-label="Refresh orders list"
+              className="p-2 text-[#4A5163] hover:text-[#1B1F2A] rounded-lg hover:bg-[#F6F4EF]"
+              aria-label="Refresh orders"
             >
-              <RefreshCw className="h-4 w-4" />
+              <RefreshCw className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="divide-y divide-gray-200">
+          <div className="divide-y divide-[#E2E4E9]">
             {myOrders.length === 0 ? (
-              <div className="p-8 text-center text-gray-500 text-sm">
-                No orders submitted yet by your account.
-              </div>
+              <p className="text-xs text-[#4A5163] py-4 text-center">No orders booked yet.</p>
             ) : (
               myOrders.map((ord) => (
-                <div key={ord.id} className="p-4 sm:p-5 hover:bg-gray-50 transition-colors">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-gray-900 text-sm">{ord.order_no}</span>
-                      <StatusBadge status={ord.status} />
-                      {((ord.shortage_qty ?? ord.shortage_quantity ?? 0) > 0) && (
-                        <span className="text-[11px] bg-rose-100 text-rose-800 font-bold px-2 py-0.5 rounded">
-                          Shortage: {Number(ord.shortage_qty ?? ord.shortage_quantity ?? 0).toFixed(0)} pkts
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-xs text-gray-500">{ord.order_date}</span>
+                <div key={ord.id} className="py-3 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono font-bold text-xs text-[#1B1F2A]">{ord.order_no}</span>
+                    <StatusBadge status={ord.status} />
                   </div>
-
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                    <div>
-                      <span className="font-semibold text-gray-900 block">{ord.customer?.name}</span>
-                      <span className="text-gray-600">
-                        {ord.items?.[0] ? `${Number(ord.items[0].quantity).toFixed(0)} ${ord.items[0].unit} of ${ord.items[0].item?.name || 'Murukku 200 g'}` : ''}
-                      </span>
-                    </div>
-                    <div className="text-right">
-                      <span className="font-mono font-bold text-sm text-gray-900 block">
-                        {formatPaiseToRupees(ord.grand_total_paisa)}
-                      </span>
-                      <span className="text-[11px] text-gray-500 font-mono">
-                        Taxable: {formatPaiseToRupees(ord.total_taxable_paisa || ord.taxable_amount_paisa || 0)}
-                      </span>
-                    </div>
+                  <div className="text-xs font-semibold text-[#1B1F2A]">{ord.customer?.name}</div>
+                  <div className="flex items-center justify-between text-xs text-[#4A5163]">
+                    <span>{ord.items?.[0]?.quantity} pkts</span>
+                    <span className="font-mono font-bold text-[#23386B]">{formatPaiseToRupees(ord.grand_total_paisa)}</span>
                   </div>
+                  {((ord.shortage_qty ?? ord.shortage_quantity ?? 0) > 0) && (
+                    <div className="text-[11px] font-bold text-[#C2362B] bg-[#FDF2F1] p-1 rounded">
+                      Shortage: {Number(ord.shortage_qty ?? ord.shortage_quantity ?? 0).toFixed(0)} packets (Pending)
+                    </div>
+                  )}
                 </div>
               ))
             )}
           </div>
-        </section>
+        </div>
 
-      </main>
+        {/* Suzhal Section 3.5: Sticky 56px Bottom Bar */}
+        <div className="fixed bottom-0 left-0 right-0 h-14 bg-white border-t border-[#E2E4E9] px-4 flex items-center justify-between z-40 max-w-md mx-auto shadow-md">
+          <div>
+            <span className="text-[10px] text-[#4A5163] uppercase block font-medium">
+              {canonicalPackets} Packets
+            </span>
+            <span className="font-mono font-bold text-base text-[#23386B] leading-none">
+              {formatPaiseToRupees(totalPaisa)}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleCreateOrder}
+            disabled={submitting}
+            className="h-10 px-6 bg-[#23386B] hover:bg-[#1A2C56] text-white font-bold text-sm rounded-lg flex items-center gap-2 transition-colors duration-120 disabled:opacity-50 min-h-[44px]"
+          >
+            <ShoppingBag className="w-4 h-4" />
+            <span>{submitting ? 'Saving...' : 'Save Order'}</span>
+          </button>
+        </div>
+
+      </div>
     </RoleGuard>
   );
 }

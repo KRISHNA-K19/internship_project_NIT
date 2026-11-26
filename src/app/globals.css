@@ -3,6 +3,18 @@
 @tailwind utilities;
 
 :root {
+  --suzhal-indigo: #23386B;
+  --suzhal-indigo-dark: #1A2C56;
+  --suzhal-gold: #D9A21B;
+  --suzhal-flour: #F6F4EF;
+  --suzhal-ink: #1B1F2A;
+  --suzhal-muted: #4A5163;
+  --suzhal-border: #E2E4E9;
+  --suzhal-success: #1E7A4C;
+  --suzhal-warning: #A85F00;
+  --suzhal-shortage: #C2362B;
+  --suzhal-variance: #7A3E94;
+
   --target-size: 24px;
 }
 
@@ -16,6 +28,220 @@
   min-block-size: var(--target-size);
 }
 
+/* Base Body with Suzhal Flour Background and Faint Concentric Spiral Coil Pattern */
+body {
+  background-color: #F6F4EF;
+  color: #1B1F2A;
+  background-image: radial-gradient(circle at 50% 50%, rgba(217, 162, 27, 0.035) 0%, transparent 65%),
+                    repeating-radial-gradient(circle at 0% 0%, transparent 0, transparent 40px, rgba(35, 56, 107, 0.02) 41px, transparent 42px);
+  background-attachment: fixed;
+  font-feature-settings: 'tnum' 1;
+}
+
+/* Sunlight Mode: High contrast, pure white background, no pattern */
+body.sunlight-mode {
+  background-color: #FFFFFF !important;
+  background-image: none !important;
+  color: #000000 !important;
+}
+
+/* Typography Rules for Tamil */
+.font-tamil {
+  font-family: var(--font-anek-tamil), var(--font-noto-tamil), 'Anek Tamil', 'Noto Sans Tamil', 'Latha', 'Vijaya', 'Nirmala UI', system-ui, sans-serif;
+  line-height: 1.6;
+  letter-spacing: 0;
+  font-style: normal;
+}
+
+h1.font-tamil, h2.font-tamil, h3.font-tamil, .heading-tamil {
+  line-height: 1.35;
+  letter-spacing: 0;
+  font-style: normal;
+}
+
+/* Flat Cards with 12px radius, 1px border, no drop shadows, and 3px left thread rail */
+.suzhal-card {
+  background-color: #FFFFFF;
+  border: 1px solid #E2E4E9;
+  border-radius: 12px;
+  box-shadow: none;
+  position: relative;
+  overflow: hidden;
+}
+
+.thread-rail {
+  border-left-width: 3px;
+  border-left-color: #23386B;
+}
+
+.thread-rail-shortage {
+  border-left-width: 3px;
+  border-left-color: #C2362B !important;
+}
+
+.thread-rail-variance {
+  border-left-width: 3px;
+  border-left-color: #7A3E94 !important;
+}
+
+.thread-rail-success {
+  border-left-width: 3px;
+  border-left-color: #1E7A4C !important;
+}
+
+.thread-rail-warning {
+  border-left-width: 3px;
+  border-left-color: #A85F00 !important;
+}
+
+.thread-rail-gold {
+  border-left-width: 3px;
+  border-left-color: #D9A21B !important;
+}
+
+/* Dense Tables for Accountant / Financial Audits */
+.dense-table th {
+  padding-top: 6px;
+  padding-bottom: 6px;
+  padding-left: 10px;
+  padding-right: 10px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background-color: #F6F4EF;
+  color: #4A5163;
+  border-bottom: 1px solid #E2E4E9;
+}
+
+.dense-table td {
+  padding-top: 6px;
+  padding-bottom: 6px;
+  padding-left: 10px;
+  padding-right: 10px;
+  font-size: 13px;
+  line-height: 1.25;
+  height: 32px;
+  border-bottom: 1px solid #F0F2F5;
+  font-feature-settings: 'tnum' 1;
+}
+
+@media (pointer: coarse) {
+  .dense-table td {
+    height: 44px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+}
+
+/* Semantic Badges: Red Square-Notched Bar for Shortage, Plum Diamond for Variance */
+.badge-shortage {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: #FDF2F1;
+  color: #C2362B;
+  border: 1px solid #F5C6C2;
+  border-left: 4px solid #C2362B;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.badge-variance {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: #F6EEFA;
+  color: #7A3E94;
+  border: 1px solid #DFC4EE;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+/* Suzhal Landing Page Spiral Drawing Animation */
+@keyframes suzhalSpiralDraw {
+  0% {
+    stroke-dashoffset: 1200;
+    opacity: 0.2;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+.animate-spiral-draw {
+  stroke-dasharray: 1200;
+  stroke-dashoffset: 0;
+  animation: suzhalSpiralDraw 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+/* Suzhal Stamp Animation for Approvals & Payments */
+@keyframes suzhalStampThud {
+  0% {
+    transform: scale(1.08) rotate(-1.5deg);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(0.98) rotate(0.5deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+.stamp-effect {
+  display: inline-block;
+  padding: 4px 10px;
+  border: 2px solid currentColor;
+  border-radius: 4px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  animation: suzhalStampThud 180ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  transform-origin: center center;
+}
+
+/* Stock Delta Chip Animation */
+@keyframes deltaFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.delta-chip {
+  animation: deltaFadeIn 250ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+/* Respect Reduced Motion & Save-Data */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .animate-spiral-draw {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+  .stamp-effect {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+/* Single-page A4 print stylesheet */
 @media print {
   @page {
     size: A4 portrait;
@@ -29,10 +255,10 @@
     width: 100% !important;
     height: auto !important;
     overflow: visible !important;
+    background-image: none !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
-  /* Hide all regular application DOM except print targets */
   body > * {
     visibility: hidden !important;
   }
@@ -76,4 +302,3 @@
     visibility: visible !important;
   }
 }
-

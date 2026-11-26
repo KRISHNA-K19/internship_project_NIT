@@ -5,8 +5,8 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase, getCurrentUserProfile } from '../lib/supabaseClient';
 import { UserProfile, AppRole } from '../lib/types';
+import { SuzhalLogo } from './SuzhalLogo';
 import { 
-  Building2, 
   ShoppingBag, 
   ShieldCheck, 
   Factory, 
@@ -21,8 +21,8 @@ import {
 } from 'lucide-react';
 
 const TEST_USERS: { email: string; label: string; role: AppRole }[] = [
-  { email: 'salesman_a@vibevault.local', label: 'Salesman A (TN)', role: 'salesman' },
-  { email: 'salesman_b@vibevault.local', label: 'Salesman B (KA)', role: 'salesman' },
+  { email: 'salesman_a@vibevault.local', label: 'Salesman A (Tamil Nadu)', role: 'salesman' },
+  { email: 'salesman_b@vibevault.local', label: 'Salesman B (Karnataka)', role: 'salesman' },
   { email: 'admin@vibevault.local', label: 'Factory Admin', role: 'admin' },
   { email: 'supervisor@vibevault.local', label: 'Production Supervisor', role: 'production' },
   { email: 'accountant@vibevault.local', label: 'Auditor & Accountant', role: 'accountant' },
@@ -78,7 +78,6 @@ export function Navbar() {
       setProfile(p);
       setMobileMenuOpen(false);
 
-      // Route to default page for user role
       if (p?.role === 'salesman') router.push('/salesman');
       else if (p?.role === 'admin') router.push('/admin');
       else if (p?.role === 'production') router.push('/production');
@@ -98,43 +97,38 @@ export function Navbar() {
   }
 
   const navLinks = [
-    { href: '/salesman', label: 'Salesman', icon: ShoppingBag, roles: ['salesman', 'admin', 'owner'] },
-    { href: '/admin', label: 'Factory Admin', icon: ShieldCheck, roles: ['admin', 'owner'] },
-    { href: '/production', label: 'Production', icon: Factory, roles: ['production', 'admin', 'owner'] },
-    { href: '/accountant', label: 'Auditor & Reports', icon: FileSpreadsheet, roles: ['accountant', 'admin', 'owner'] },
-    { href: '/owner', label: 'Executive Insights', icon: TrendingUp, roles: ['owner', 'admin'] },
+    { href: '/salesman', label: 'விற்பனை / Salesman', icon: ShoppingBag, roles: ['salesman', 'admin', 'owner'] },
+    { href: '/admin', label: 'நிர்வாகம் / Admin', icon: ShieldCheck, roles: ['admin', 'owner'] },
+    { href: '/production', label: 'உற்பத்தி / Production', icon: Factory, roles: ['production', 'admin', 'owner'] },
+    { href: '/accountant', label: 'கணக்கு / Audit', icon: FileSpreadsheet, roles: ['accountant', 'admin', 'owner'] },
+    { href: '/owner', label: 'மேலாண்மை / Owner', icon: TrendingUp, roles: ['owner', 'admin'] },
   ];
 
   return (
-    <header className="bg-white border-b border-gray-200 sticky top-0 z-40">
+    <header className="bg-white border-b border-[#E2E4E9] sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           
-          {/* Logo & Brand */}
+          {/* Suzhal Wordmark Logo */}
           <div className="flex items-center gap-3">
-            <Link href="/" className="flex items-center gap-2">
-              <div className="h-10 w-10 rounded-lg bg-amber-600 flex items-center justify-center text-white font-bold text-xl shadow-sm">
-                V
-              </div>
-              <div>
-                <span className="font-bold text-gray-900 tracking-tight text-lg block leading-none">
-                  VibeVault Foods
-                </span>
-                <span className="text-xs text-amber-700 font-medium tracking-wide">
-                  Order-to-Audit System
+            <Link href="/" className="flex items-center gap-2.5 group">
+              <div className="py-1">
+                <SuzhalLogo size="md" showThread={true} animatedThread={false} />
+                <span className="text-[10px] text-[#4A5163] font-mono tracking-wider uppercase block -mt-0.5">
+                  Order-to-Audit ERP
                 </span>
               </div>
             </Link>
 
-            {/* Online / Offline Status Badge */}
-            <div className="hidden sm:flex items-center ml-4 pl-4 border-l border-gray-200">
+            {/* Network Sync Status */}
+            <div className="hidden sm:flex items-center ml-2 pl-3 border-l border-[#E2E4E9]">
               {isOnline ? (
-                <span className="inline-flex items-center gap-1 text-xs text-emerald-700 font-medium bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200" title="Connected to network">
-                  <Wifi className="h-3 w-3" /> Online
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-[#1E7A4C] font-semibold bg-[#EBF7F0] px-2 py-0.5 rounded-full border border-[#BDE7CC]">
+                  <Wifi className="h-3 w-3 text-[#1E7A4C]" /> Online
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 text-xs text-rose-700 font-medium bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200" title="Offline mode: orders cached locally">
-                  <WifiOff className="h-3 w-3" /> Offline (Local Queue)
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-[#C2362B] font-semibold bg-[#FDF2F1] px-2 py-0.5 rounded-full border border-[#F5C6C2]">
+                  <WifiOff className="h-3 w-3 text-[#C2362B]" /> Offline (Local Queue)
                 </span>
               )}
             </div>
@@ -151,35 +145,35 @@ export function Navbar() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all duration-120 ${
                     isActive
-                      ? 'bg-amber-100 text-amber-900 font-semibold'
+                      ? 'bg-[#23386B] text-white shadow-none'
                       : isAllowed
-                      ? 'text-gray-700 hover:text-amber-800 hover:bg-gray-100'
+                      ? 'text-[#4A5163] hover:text-[#1B1F2A] hover:bg-[#F6F4EF]'
                       : 'text-gray-400 hover:text-gray-600 hover:bg-gray-50'
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
-                  {link.label}
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{link.label}</span>
                 </Link>
               );
             })}
           </nav>
 
-          {/* Profile & Fast Role Switcher */}
+          {/* Quick Role Switcher for Evaluation */}
           <div className="hidden lg:flex items-center gap-3">
             <div className="flex items-center gap-2">
-              <label htmlFor="quick-role-select" className="text-xs text-gray-500 font-medium">
-                Test Role:
+              <label htmlFor="quick-role-select" className="text-xs text-[#4A5163] font-semibold">
+                Role:
               </label>
               <select
                 id="quick-role-select"
                 disabled={switchingUser}
                 value={profile?.email || ''}
                 onChange={(e) => handleSwitchRole(e.target.value)}
-                className="text-xs border border-gray-300 rounded-md py-1.5 px-2 bg-gray-50 text-gray-800 focus:outline-none focus:ring-2 focus:ring-amber-500 font-medium"
+                className="text-xs border border-[#E2E4E9] rounded-lg py-1.5 px-2 bg-[#F6F4EF] text-[#1B1F2A] focus:outline-none focus:ring-2 focus:ring-[#23386B] font-medium"
               >
-                <option value="" disabled>Switch Test User...</option>
+                <option value="" disabled>Switch User...</option>
                 {TEST_USERS.map((u) => (
                   <option key={u.email} value={u.email}>
                     {u.label}
@@ -189,19 +183,19 @@ export function Navbar() {
             </div>
 
             {profile ? (
-              <div className="flex items-center gap-2 pl-3 border-l border-gray-200">
+              <div className="flex items-center gap-2 pl-3 border-l border-[#E2E4E9]">
                 <div className="text-right">
-                  <div className="text-xs font-semibold text-gray-900 leading-tight">
+                  <div className="text-xs font-bold text-[#1B1F2A] leading-tight">
                     {profile.full_name}
                   </div>
-                  <div className="text-[10px] uppercase font-bold text-amber-700 tracking-wider">
+                  <div className="text-[10px] uppercase font-bold text-[#23386B] tracking-wider">
                     {profile.role}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="p-1.5 text-gray-400 hover:text-gray-700 rounded-md hover:bg-gray-100"
+                  className="p-1.5 text-[#4A5163] hover:text-[#C2362B] rounded-lg hover:bg-[#F6F4EF] transition-colors"
                   title="Sign out"
                   aria-label="Sign out"
                 >
@@ -211,24 +205,24 @@ export function Navbar() {
             ) : (
               <Link
                 href="/login"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-amber-600 text-white hover:bg-amber-700"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#23386B] text-white hover:bg-[#1A2C56] transition-colors"
               >
                 <UserCheck className="h-3.5 w-3.5" /> Sign In
               </Link>
             )}
           </div>
 
-          {/* Mobile menu button */}
+          {/* Mobile Menu Toggle */}
           <div className="flex md:hidden items-center gap-2">
             {!isOnline && (
-              <span className="flex items-center text-xs text-rose-700 font-semibold bg-rose-50 px-2 py-1 rounded-md border border-rose-200">
+              <span className="flex items-center text-xs text-[#C2362B] font-bold bg-[#FDF2F1] px-2 py-1 rounded-md border border-[#F5C6C2]">
                 <WifiOff className="h-3 w-3 mr-1" /> Offline
               </span>
             )}
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-md text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-amber-500 min-h-[44px] min-w-[44px] flex items-center justify-center"
+              className="p-2 rounded-lg text-[#1B1F2A] hover:bg-[#F6F4EF] min-h-[44px] min-w-[44px] flex items-center justify-center"
               aria-label="Toggle navigation menu"
               aria-expanded={mobileMenuOpen}
             >
@@ -241,28 +235,25 @@ export function Navbar() {
 
       {/* Mobile Menu Dropdown */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-gray-200 bg-white px-4 pt-2 pb-6 space-y-3 shadow-lg">
-          
-          {/* Current User in Mobile Menu */}
+        <div className="md:hidden border-t border-[#E2E4E9] bg-white px-4 pt-3 pb-6 space-y-3">
           {profile && (
-            <div className="bg-amber-50 p-3 rounded-lg border border-amber-200 mb-2">
-              <div className="text-xs text-amber-800">Signed in as:</div>
-              <div className="text-sm font-bold text-gray-900">{profile.full_name}</div>
-              <div className="text-xs uppercase font-semibold text-amber-700">{profile.role}</div>
+            <div className="bg-[#F6F4EF] p-3 rounded-lg border border-[#E2E4E9]">
+              <div className="text-xs text-[#4A5163]">Signed in as:</div>
+              <div className="text-sm font-bold text-[#1B1F2A]">{profile.full_name}</div>
+              <div className="text-xs uppercase font-bold text-[#23386B]">{profile.role}</div>
             </div>
           )}
 
-          {/* Quick role switcher for mobile testing */}
           <div>
-            <label htmlFor="mobile-role-select" className="block text-xs font-semibold text-gray-700 mb-1">
-              Switch Test Role (1-Click):
+            <label htmlFor="mobile-role-select" className="block text-xs font-bold text-[#1B1F2A] mb-1">
+              Switch Test Role:
             </label>
             <select
               id="mobile-role-select"
               disabled={switchingUser}
               value={profile?.email || ''}
               onChange={(e) => handleSwitchRole(e.target.value)}
-              className="w-full text-sm border border-gray-300 rounded-lg py-2.5 px-3 bg-gray-50 text-gray-900 font-medium min-h-[44px]"
+              className="w-full text-sm border border-[#E2E4E9] rounded-lg py-2.5 px-3 bg-[#F6F4EF] text-[#1B1F2A] font-medium min-h-[44px]"
             >
               <option value="" disabled>Select User Role...</option>
               {TEST_USERS.map((u) => (
@@ -282,13 +273,13 @@ export function Navbar() {
                   key={link.href}
                   href={link.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center gap-3 px-3 py-3 rounded-lg text-base font-medium min-h-[44px] ${
+                  className={`flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-semibold min-h-[44px] ${
                     isActive
-                      ? 'bg-amber-600 text-white font-semibold'
-                      : 'text-gray-800 hover:bg-gray-100'
+                      ? 'bg-[#23386B] text-white'
+                      : 'text-[#1B1F2A] hover:bg-[#F6F4EF]'
                   }`}
                 >
-                  <Icon className="h-5 w-5" />
+                  <Icon className="h-4 w-4" />
                   {link.label}
                 </Link>
               );
@@ -296,21 +287,21 @@ export function Navbar() {
           </div>
 
           {profile ? (
-            <div className="pt-2 border-t border-gray-200">
+            <div className="pt-2 border-t border-[#E2E4E9]">
               <button
                 type="button"
                 onClick={handleLogout}
-                className="w-full flex items-center justify-center gap-2 py-3 px-4 border border-rose-300 text-rose-700 rounded-lg text-sm font-semibold hover:bg-rose-50 min-h-[44px]"
+                className="w-full flex items-center justify-center gap-2 py-3 px-4 border border-[#C2362B] text-[#C2362B] rounded-lg text-sm font-bold hover:bg-[#FDF2F1] min-h-[44px]"
               >
                 <LogOut className="h-4 w-4" /> Sign Out
               </button>
             </div>
           ) : (
-            <div className="pt-2 border-t border-gray-200">
+            <div className="pt-2 border-t border-[#E2E4E9]">
               <Link
                 href="/login"
                 onClick={() => setMobileMenuOpen(false)}
-                className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-amber-600 text-white rounded-lg text-sm font-semibold hover:bg-amber-700 min-h-[44px]"
+                className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-[#23386B] text-white rounded-lg text-sm font-bold hover:bg-[#1A2C56] min-h-[44px]"
               >
                 <UserCheck className="h-4 w-4" /> Sign In
               </Link>

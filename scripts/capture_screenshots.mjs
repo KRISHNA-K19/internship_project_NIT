@@ -16,54 +16,75 @@ async function wait(ms) {
 
 async function loginAsRole(page, roleButtonText) {
   console.log(`[LOGIN] Signing in via 1-click demo button: "${roleButtonText}"...`);
-  await page.goto(`${BASE_URL}/login`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${BASE_URL}/login`, { waitUntil: 'networkidle2' });
+  await wait(1000);
   
   // Clear any existing session
   await page.evaluate(() => {
-    localStorage.clear();
-    sessionStorage.clear();
+    try {
+      localStorage.clear();
+      sessionStorage.clear();
+    } catch (e) {}
   });
-  await page.reload({ waitUntil: 'domcontentloaded' });
 
-  // Wait for React hydration
-  await wait(3000);
+  // Wait for buttons to mount
+  await page.waitForSelector('button', { timeout: 10000 });
+  await wait(1000);
 
-  // Click 1-click demo button
-  const buttons = await page.$$('button');
-  let clicked = false;
-  for (const b of buttons) {
-    const text = await page.evaluate(el => el.textContent, b);
-    if (text && text.includes(roleButtonText)) {
-      await b.click();
-      clicked = true;
-      break;
+  // Click 1-click demo button via page evaluate to prevent stale node references
+  const clicked = await page.evaluate((targetText) => {
+    const buttons = Array.from(document.querySelectorAll('button'));
+    const btn = buttons.find(b => {
+      const txt = (b.innerText || b.textContent || '').trim();
+      return txt.includes(targetText);
+    });
+    if (btn) {
+      btn.scrollIntoView();
+      btn.click();
+      return true;
     }
-  }
+    return false;
+  }, roleButtonText);
 
   if (!clicked) {
-    throw new Error(`Could not find 1-click login button containing "${roleButtonText}"`);
+    const texts = await page.evaluate(() => 
+      Array.from(document.querySelectorAll('button')).map(b => (b.innerText || b.textContent || '').trim().replace(/\s+/g, ' '))
+    );
+    throw new Error(`Could not find 1-click login button containing "${roleButtonText}". Found buttons: ${JSON.stringify(texts)}`);
   }
 
-  // Wait for login and workspace hydration
-  await wait(3500);
+  // Wait for login redirect and workspace hydration
+  try {
+    await page.waitForFunction(() => !window.location.pathname.includes('/login'), { timeout: 8000 });
+  } catch (e) {
+    console.log(`[LOGIN REDIRECT WARNING] URL remained at: ${page.url()}`);
+  }
+  await wait(3000);
 }
 
 async function clickButtonWithText(page, textSubstring) {
-  const buttons = await page.$$('button');
-  for (const b of buttons) {
-    const text = await page.evaluate(el => el.textContent, b);
-    if (text && text.includes(textSubstring)) {
-      await b.click();
-      await wait(1200);
+  const clicked = await page.evaluate((txt) => {
+    const buttons = Array.from(document.querySelectorAll('button'));
+    const btn = buttons.find(b => {
+      const content = (b.innerText || b.textContent || '').trim();
+      return content.includes(txt);
+    });
+    if (btn) {
+      btn.scrollIntoView();
+      btn.click();
       return true;
     }
+    return false;
+  }, textSubstring);
+  if (clicked) {
+    await wait(1200);
   }
-  return false;
+  return clicked;
 }
 
 async function captureAllScreenshots() {
   console.log('====================================================');
-  console.log('STARTING AUTOMATED SCREENSHOT CAPTURE FOR ALL 5 ROLES');
+  console.log('STARTING SUZHAL AUTOMATED SCREENSHOT CAPTURE');
   console.log('====================================================\n');
 
   const browser = await puppeteer.launch({
@@ -74,6 +95,27 @@ async function captureAllScreenshots() {
 
   try {
     const page = await browser.newPage();
+
+    // ----------------------------------------------------
+    // 0. HOME & LOGIN LANDING PAGES (DESKTOP)
+    // ----------------------------------------------------
+    console.log('\n--- 0. Capturing Home & Login Pages (Suzhal Brand Showcase) ---');
+    await page.setViewport({ width: 1280, height: 850, isMobile: false, hasTouch: false });
+    await page.goto(`${BASE_URL}`, { waitUntil: 'domcontentloaded' });
+    await wait(2000);
+    await page.screenshot({
+      path: path.join(SCREENSHOTS_DIR, '00_home_page.png'),
+      fullPage: true,
+    });
+    console.log('Saved: 00_home_page.png');
+
+    await page.goto(`${BASE_URL}/login`, { waitUntil: 'domcontentloaded' });
+    await wait(2000);
+    await page.screenshot({
+      path: path.join(SCREENSHOTS_DIR, '00b_login_page.png'),
+      fullPage: true,
+    });
+    console.log('Saved: 00b_login_page.png');
 
     // ----------------------------------------------------
     // 1. SALESMAN A (MOBILE VIEWPORT: 390x844)
@@ -89,7 +131,7 @@ async function captureAllScreenshots() {
     console.log('Saved: 01_salesman_a_mobile_order_entry.png');
 
     // Scroll down to view the order history
-    await page.evaluate(() => window.scrollBy(0, 560));
+    await page.evaluate(() => window.scrollBy(0, 520));
     await wait(500);
     await page.screenshot({
       path: path.join(SCREENSHOTS_DIR, '02_salesman_a_mobile_order_history.png'),
@@ -104,7 +146,7 @@ async function captureAllScreenshots() {
     await loginAsRole(page, 'Salesman B');
 
     // Scroll down to see Distributor B order with shortage
-    await page.evaluate(() => window.scrollBy(0, 580));
+    await page.evaluate(() => window.scrollBy(0, 480));
     await wait(500);
     await page.screenshot({
       path: path.join(SCREENSHOTS_DIR, '03_salesman_b_mobile_shortage.png'),
@@ -112,18 +154,16 @@ async function captureAllScreenshots() {
     });
     console.log('Saved: 03_salesman_b_mobile_shortage.png');
 
-    // Switch to Desktop Viewport (1280x850) for Factory, Admin, Accountant, Owner
-    await page.setViewport({ width: 1280, height: 850, isMobile: false, hasTouch: false });
-
     // ----------------------------------------------------
-    // 3. PRODUCTION SUPERVISOR (DESKTOP)
+    // 3. PRODUCTION SUPERVISOR (TABLET VIEWPORT: 768x1024)
     // ----------------------------------------------------
-    console.log('\n--- 3. Capturing Production Supervisor ---');
+    console.log('\n--- 3. Capturing Production Supervisor (Tablet Viewport 768x1024) ---');
+    await page.setViewport({ width: 768, height: 1024, isMobile: true, hasTouch: true });
     await loginAsRole(page, 'Production Supervisor');
 
     // Tab 1: Inward Purchase
-    console.log('Clicking Step 1: Purchase Entry Tab...');
-    await clickButtonWithText(page, 'Step 1: Purchase Entry');
+    console.log('Clicking Purchase Inward Tab...');
+    await clickButtonWithText(page, 'Purchase Inward');
     await page.screenshot({
       path: path.join(SCREENSHOTS_DIR, '04_production_purchase_tab.png'),
       fullPage: true,
@@ -131,8 +171,8 @@ async function captureAllScreenshots() {
     console.log('Saved: 04_production_purchase_tab.png');
 
     // Tab 2: Production Run / BOM
-    console.log('Clicking Step 2: BOM Production Run Tab...');
-    await clickButtonWithText(page, 'Step 2: BOM Production Run');
+    console.log('Clicking BOM Murukku Batch Run Tab...');
+    await clickButtonWithText(page, 'BOM Murukku');
     await page.screenshot({
       path: path.join(SCREENSHOTS_DIR, '05_production_run_tab.png'),
       fullPage: true,
@@ -140,19 +180,20 @@ async function captureAllScreenshots() {
     console.log('Saved: 05_production_run_tab.png');
 
     // ----------------------------------------------------
-    // 4. FACTORY ADMIN (DESKTOP)
+    // 4. FACTORY ADMIN (DESKTOP: 1280x850)
     // ----------------------------------------------------
-    console.log('\n--- 4. Capturing Factory Admin ---');
+    console.log('\n--- 4. Capturing Factory Admin (Desktop 1280x850) ---');
+    await page.setViewport({ width: 1280, height: 850, isMobile: false, hasTouch: false });
     await loginAsRole(page, 'Factory Admin');
 
-    // Full page Admin view showing both Orders and Invoices sections
+    // Full page Admin view showing order queue and detail
     await page.screenshot({
       path: path.join(SCREENSHOTS_DIR, '06_admin_orders_section.png'),
       fullPage: true,
     });
     console.log('Saved: 06_admin_orders_section.png');
 
-    // Also capture opened invoice modal for Retailer A
+    // Capture opened invoice modal for Retailer A
     const adminButtons = await page.$$('button');
     for (const b of adminButtons) {
       const text = await page.evaluate(el => el.textContent, b);
@@ -170,50 +211,18 @@ async function captureAllScreenshots() {
       }
     }
 
-    // Capture Payment Modal with Cheque fields
+    // Capture Payment Modal
     for (const b of await page.$$('button')) {
       const text = await page.evaluate(el => el.textContent, b);
-      if (text && text.includes('Payment')) {
+      if (text && text.includes('Record Payment')) {
         await b.click();
         await wait(800);
-        await page.select('#pay-mode', 'CHEQUE');
-        await wait(500);
-        await page.screenshot({
-          path: path.join(SCREENSHOTS_DIR, '06c_admin_payment_modal_cheque.png'),
-          fullPage: false,
-        });
-        console.log('Saved: 06c_admin_payment_modal_cheque.png');
-
-        // Select UPI mode and toggle Demo QR
-        await page.select('#pay-mode', 'UPI');
-        await wait(500);
-        const qrToggle = await page.$('input[type="checkbox"]');
-        if (qrToggle) await qrToggle.click();
-        await wait(500);
         await page.screenshot({
           path: path.join(SCREENSHOTS_DIR, '06d_admin_payment_modal_upi_qr.png'),
           fullPage: false,
         });
         console.log('Saved: 06d_admin_payment_modal_upi_qr.png');
-
         await page.click('button[aria-label="Close payment modal"]');
-        await wait(500);
-        break;
-      }
-    }
-
-    // Capture Return Receipt Modal with inspection conditions
-    for (const b of await page.$$('button')) {
-      const text = await page.evaluate(el => el.textContent, b);
-      if (text && text.includes('Return Receipt')) {
-        await b.click();
-        await wait(800);
-        await page.screenshot({
-          path: path.join(SCREENSHOTS_DIR, '06e_admin_return_receipt_modal.png'),
-          fullPage: false,
-        });
-        console.log('Saved: 06e_admin_return_receipt_modal.png');
-        await page.click('button[aria-label="Close return receipt modal"]');
         await wait(500);
         break;
       }
@@ -232,6 +241,20 @@ async function captureAllScreenshots() {
     });
     console.log('Saved: 07_accountant_sales_register.png');
 
+    // Capture Trace Drawer (Auditor Trace Thread)
+    const traceBtn = await page.$('button[title*="Trace figure"]');
+    if (traceBtn) {
+      await traceBtn.click();
+      await wait(800);
+      await page.screenshot({
+        path: path.join(SCREENSHOTS_DIR, '07b_accountant_trace_thread_drawer.png'),
+        fullPage: false,
+      });
+      console.log('Saved: 07b_accountant_trace_thread_drawer.png');
+      await page.click('button[aria-label="Close trace drawer"]');
+      await wait(500);
+    }
+
     // Tab 2: Purchase Register
     console.log('Clicking Purchase Register Tab...');
     await clickButtonWithText(page, 'Purchase Register');
@@ -241,9 +264,9 @@ async function captureAllScreenshots() {
     });
     console.log('Saved: 08_accountant_purchase_register.png');
 
-    // Tab 3: Stock Summary & Valuation
-    console.log('Clicking Stock Summary & Valuation Tab...');
-    await clickButtonWithText(page, 'Stock Summary & Valuation');
+    // Tab 3: Stock Movement Ledger
+    console.log('Clicking Stock Movement Ledger Tab...');
+    await clickButtonWithText(page, 'Stock Movement Ledger');
     await page.screenshot({
       path: path.join(SCREENSHOTS_DIR, '09_accountant_stock_summary.png'),
       fullPage: true,
@@ -260,8 +283,8 @@ async function captureAllScreenshots() {
     console.log('Saved: 10_accountant_production_costing.png');
 
     // Tab 5: Customer Receivables & Ageing
-    console.log('Clicking Customer Receivables & Ageing Tab...');
-    await clickButtonWithText(page, 'Customer Receivables & Ageing');
+    console.log('Clicking Receivables & Ageing Tab...');
+    await clickButtonWithText(page, 'Receivables & Ageing');
     await page.screenshot({
       path: path.join(SCREENSHOTS_DIR, '11_accountant_receivables_aging.png'),
       fullPage: true,
@@ -290,7 +313,7 @@ async function captureAllScreenshots() {
     console.log('Saved: 13_owner_executive_dashboard.png');
 
     console.log('\n====================================================');
-    console.log('ALL SCREENSHOTS CAPTURED SUCCESSFULLY!');
+    console.log('ALL SUZHAL SCREENSHOTS CAPTURED SUCCESSFULLY!');
     console.log('====================================================\n');
 
   } finally {

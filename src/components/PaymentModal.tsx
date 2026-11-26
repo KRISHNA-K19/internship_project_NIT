@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { SalesInvoice, PaymentMode } from '../lib/types';
 import { supabase } from '../lib/supabaseClient';
 import { formatPaiseToRupees, rupeesToPaise } from '../lib/currency';
-import { X, CreditCard, AlertCircle } from 'lucide-react';
+import { X, CreditCard, AlertCircle, QrCode } from 'lucide-react';
 
 interface PaymentModalProps {
   invoice: SalesInvoice | null;
@@ -237,27 +237,30 @@ export function PaymentModal({ invoice, customerId, customerName, onClose, onSuc
                 />
               </div>
 
-              <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-xs">
+              <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl p-3 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-emerald-900">Digital UPI QR Code</span>
+                  <span className="font-semibold text-amber-950">Digital UPI QR Code</span>
                   <button
                     type="button"
                     onClick={() => setShowDemoQR(!showDemoQR)}
-                    className="text-[11px] font-bold text-emerald-700 underline hover:text-emerald-900"
+                    className="text-[11px] font-bold text-amber-800 underline hover:text-amber-950"
                   >
                     {showDemoQR ? 'Hide Demo QR' : 'Show Demo QR'}
                   </button>
                 </div>
                 {showDemoQR && (
-                  <div className="mt-3 p-3 bg-white rounded-lg border border-emerald-200 flex flex-col items-center gap-2 text-center">
-                    <div className="w-28 h-28 border-2 border-dashed border-gray-400 rounded-lg flex items-center justify-center bg-gray-50 text-[10px] text-gray-500 font-mono">
-                      [UPI QR Preview]
+                  <div className="mt-3 p-3.5 bg-white rounded-xl border border-stone-200 flex flex-col items-center gap-2 text-center shadow-sm">
+                    {/* Decorative placeholder - strictly not scannable */}
+                    <div className="w-32 h-32 border-2 border-dashed border-stone-300 rounded-xl flex flex-col items-center justify-center bg-stone-50 p-2 text-stone-500">
+                      <QrCode className="h-8 w-8 text-stone-400 mb-1" />
+                      <span className="text-[10px] font-bold text-stone-700">Demo QR — not scannable.</span>
+                      <span className="text-[9px] text-stone-400 mt-0.5">(Decorative placeholder)</span>
                     </div>
-                    <span className="text-[10px] text-gray-500">
-                      upi://pay?pa=company@upi&pn=MurukkuFactory&am={amountRupees}
+                    <span className="text-[11px] text-stone-600 font-medium">
+                      Decorative placeholder only. No fake scannable payment QR is generated.
                     </span>
-                    <span className="text-[10px] text-emerald-700 italic">
-                      Demo QR code. Missing or unconfigured QR does not block recording payment.
+                    <span className="text-[10px] text-amber-900 font-semibold">
+                      Missing or unconfigured QR does not block recording payment.
                     </span>
                   </div>
                 )}
@@ -355,16 +358,16 @@ export function PaymentModal({ invoice, customerId, customerName, onClose, onSuc
               type="button"
               onClick={onClose}
               disabled={loading}
-              className="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50"
+              className="px-4 py-2.5 border border-[#E2E4E9] rounded-lg text-sm font-semibold text-[#4A5163] hover:bg-[#F6F4EF] min-h-[44px]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-5 py-2 bg-emerald-600 text-white rounded-lg text-sm font-semibold hover:bg-emerald-700 disabled:opacity-50"
+              className="px-6 py-2.5 bg-[#23386B] hover:bg-[#1A2C56] text-white rounded-lg text-sm font-bold disabled:opacity-50 min-h-[44px] transition-colors"
             >
-              {loading ? 'Recording...' : 'Record Payment'}
+              {loading ? 'Recording...' : 'Record Payment (₹4,000)'}
             </button>
           </div>
         </form>

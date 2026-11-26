@@ -67,14 +67,18 @@ export function InvoiceModal({ invoice, onClose, onConfirmDispatch, canDispatch 
           {/* Supplier & Invoice Header */}
           <div className="grid grid-cols-2 gap-8 print:gap-4 border-b border-gray-300 pb-6 print:pb-3 mb-6 print:mb-3">
             <div>
-              <div className="text-xl font-extrabold text-amber-900 tracking-tight mb-1">
-                VibeVault Foods Private Limited
+              <div className="flex items-baseline gap-2 mb-0.5">
+                <span className="text-2xl font-black text-amber-900 tracking-tight font-tamil leading-tight">கைமணம்</span>
+                <span className="text-sm font-bold text-gray-800">/ Kaimanam Foods</span>
+              </div>
+              <div className="text-[11px] text-amber-800 font-tamil font-semibold italic mb-1.5 leading-snug">
+                கிராமத்து மணம், பாட்டியின் கைப்பக்குவம், அன்பும் மொறுமொறுப்பும்!
               </div>
               <div className="text-xs text-gray-600 space-y-0.5">
                 <div>Plot 14, Food Processing Zone, Thuvakudi Industrial Area</div>
                 <div>Tiruchirappalli, Tamil Nadu – 620015, India</div>
                 <div><strong>GSTIN:</strong> 33AABCV1234F1Z0 | <strong>State Code:</strong> 33 (Tamil Nadu)</div>
-                <div><strong>Contact:</strong> factory@vibevault.local | +91 431 2500000</div>
+                <div><strong>Contact:</strong> factory@kaimanam.local | +91 431 2500000</div>
               </div>
             </div>
 
@@ -239,7 +243,7 @@ export function InvoiceModal({ invoice, onClose, onConfirmDispatch, canDispatch 
               </p>
             </div>
             <div className="text-right flex flex-col justify-between items-end h-24 print:h-16">
-              <span className="font-bold text-gray-700">For VibeVault Foods Pvt Ltd</span>
+              <span className="font-bold text-gray-700">For கைமணம் (Kaimanam Foods Pvt Ltd)</span>
               <span className="border-t border-gray-400 pt-1 text-[11px] text-gray-600">
                 Authorized Signatory
               </span>

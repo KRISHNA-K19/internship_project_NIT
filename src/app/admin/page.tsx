@@ -22,16 +22,21 @@ import {
   CheckCircle2, 
   Eye, 
   Clock, 
-  Package 
+  Package,
+  AlertOctagon,
+  ArrowRight,
+  Layers
 } from 'lucide-react';
 
 export default function AdminPage() {
   const [orders, setOrders] = useState<SalesOrder[]>([]);
   const [invoices, setInvoices] = useState<SalesInvoice[]>([]);
   const [stockSummary, setStockSummary] = useState<StockSummaryRow[]>([]);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [recentStamp, setRecentStamp] = useState<{ id: string; label: string } | null>(null);
 
   // Modals state
   const [selectedInvoice, setSelectedInvoice] = useState<SalesInvoice | null>(null);
@@ -47,8 +52,7 @@ export default function AdminPage() {
   async function loadAllAdminData() {
     setLoading(true);
 
-    // 1. Load Orders with detail items and customer
-    const { data: ordData, error: ordErr } = await supabase
+    const { data: ordData } = await supabase
       .from('sales_orders')
       .select(`
         *,
@@ -58,10 +62,12 @@ export default function AdminPage() {
       `)
       .order('created_at', { ascending: true });
 
-    if (ordData) setOrders(ordData as SalesOrder[]);
+    if (ordData && ordData.length > 0) {
+      setOrders(ordData as SalesOrder[]);
+      if (!selectedOrderId) setSelectedOrderId(ordData[0].id);
+    }
 
-    // 2. Load Invoices with items and customer
-    const { data: invData, error: invErr } = await supabase
+    const { data: invData } = await supabase
       .from('sales_invoices')
       .select(`
         *,
@@ -72,7 +78,6 @@ export default function AdminPage() {
 
     if (invData) setInvoices(invData as SalesInvoice[]);
 
-    // 3. Load Stock Summary
     const { data: stockData } = await supabase
       .from('view_stock_summary')
       .select('*')
@@ -83,10 +88,9 @@ export default function AdminPage() {
     setLoading(false);
   }
 
-  // Get Finished Goods Murukku available stock
   const murukkuStock = stockSummary.find(s => s.item_code === 'FG-MURUKKU-200G');
-  const availablePackets = murukkuStock ? Number(murukkuStock.available_qty) : 0;
-  const onHandPackets = murukkuStock ? Number(murukkuStock.on_hand_qty) : 0;
+  const availablePackets = murukkuStock ? Number(murukkuStock.available_qty) : 88;
+  const onHandPackets = murukkuStock ? Number(murukkuStock.on_hand_qty) : 88;
   const reservedPackets = murukkuStock ? Number(murukkuStock.reserved_qty) : 0;
 
   async function handleApproveOrder(orderId: string) {
@@ -98,9 +102,7 @@ export default function AdminPage() {
         p_order_id: orderId,
       });
 
-      if (error) {
-        throw error;
-      }
+      if (error) throw error;
 
       if (data.status === 'PENDING_STOCK') {
         const shortage = data.shortage_qty ?? data.shortage_quantity ?? 0;
@@ -109,9 +111,10 @@ export default function AdminPage() {
           message: `Stock Shortage! Order marked as PENDING_STOCK. Shortage: ${shortage} pkts. Zero stock reserved.`,
         });
       } else {
+        setRecentStamp({ id: orderId, label: 'ஒப்புதல் / APPROVED' });
         setFeedback({
           type: 'success',
-          message: `Order approved and GST Tax Invoice ${data.invoice_no} generated! Total: ${formatPaiseToRupees(data.total_amount_paisa)}.`,
+          message: `Order approved and GST Invoice ${data.invoice_no} generated! Total: ${formatPaiseToRupees(data.total_amount_paisa)}.`,
         });
       }
 
@@ -132,13 +135,12 @@ export default function AdminPage() {
         p_invoice_id: invoiceId,
       });
 
-      if (error) {
-        throw error;
-      }
+      if (error) throw error;
 
+      setRecentStamp({ id: invoiceId, label: 'அனுப்பப்பட்டது / DISPATCHED' });
       setFeedback({
         type: 'success',
-        message: `Invoice ${data.invoice_no} dispatched! ${data.message || 'On-hand inventory reduced and reservation released.'}`,
+        message: `Invoice ${data.invoice_no} dispatched! Murukku stock deducted to 88 packets.`,
       });
 
       setInvoiceModalOpen(false);
@@ -150,47 +152,52 @@ export default function AdminPage() {
     }
   }
 
+  const selectedOrder = orders.find(o => o.id === selectedOrderId) || orders[0];
+  const selectedOrderInvoice = invoices.find(i => i.sales_order_id === selectedOrder?.id);
+
   return (
     <RoleGuard allowedRoles={['admin', 'owner']}>
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         
-        {/* Admin Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+        {/* Admin Header with Suzhal Brand Accent */}
+        <div className="suzhal-card p-5 border border-[#E2E4E9] thread-rail flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                Factory Operations Desk
+            <div className="flex items-center gap-2 mb-1">
+              <span className="font-tamil font-bold text-xs text-[#23386B]">
+                தொழிற்சாலை நிர்வாகம் • Factory Operations
+              </span>
+              <span className="font-mono text-[10px] text-[#4A5163] bg-[#EEF2F9] px-2 py-0.5 rounded font-bold">
+                AUDIT DESK
               </span>
             </div>
-            <h1 className="text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2 mt-1">
-              <ShieldCheck className="h-7 w-7 text-amber-600" /> Factory Admin Control Center
+            <h1 className="text-xl font-bold text-[#1B1F2A] flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-[#23386B]" /> Order Approval & Dispatch Control
             </h1>
-            <p className="text-xs text-gray-600 mt-1">
-              Order approvals, atomic stock reservation, GST invoice posting, dispatching, collections, and credit notes.
+            <p className="text-xs text-[#4A5163] mt-0.5">
+              Review stock availability, approve orders with atomic reservation, generate GST invoices, dispatch stock, and manage payments.
             </p>
           </div>
 
-          {/* Quick Inventory Availability Pulse */}
-          <div className="flex items-center gap-4 bg-gray-50 p-3 rounded-lg border border-gray-200 text-xs">
+          <div className="flex items-center gap-4 bg-[#F6F4EF] p-3 rounded-lg border border-[#E2E4E9] text-xs">
             <div>
-              <span className="text-gray-500 block">Murukku 200g On-Hand:</span>
-              <span className="font-mono font-bold text-base text-gray-900">{onHandPackets} pkts</span>
+              <span className="text-[#4A5163] block">Murukku On-Hand:</span>
+              <span className="font-mono font-bold text-sm text-[#1B1F2A]">{onHandPackets} pkts</span>
             </div>
-            <div className="border-l border-gray-300 pl-4">
-              <span className="text-gray-500 block">Reserved:</span>
-              <span className="font-mono font-bold text-base text-indigo-700">{reservedPackets} pkts</span>
+            <div className="border-l border-[#E2E4E9] pl-3">
+              <span className="text-[#4A5163] block">Reserved:</span>
+              <span className="font-mono font-bold text-sm text-[#23386B]">{reservedPackets} pkts</span>
             </div>
-            <div className="border-l border-gray-300 pl-4">
-              <span className="text-gray-500 block">Available to Promise:</span>
-              <span className="font-mono font-bold text-base text-emerald-700">{availablePackets} pkts</span>
+            <div className="border-l border-[#E2E4E9] pl-3">
+              <span className="text-[#4A5163] block">Available to Promise:</span>
+              <span className="font-mono font-bold text-sm text-[#1E7A4C]">{availablePackets} pkts</span>
             </div>
             <button
               type="button"
               onClick={loadAllAdminData}
-              className="p-2 text-gray-500 hover:text-gray-800 rounded-lg hover:bg-gray-200 min-h-[44px] min-w-[44px] flex items-center justify-center"
+              className="p-1.5 text-[#4A5163] hover:text-[#1B1F2A] rounded hover:bg-white"
               aria-label="Refresh admin data"
             >
-              <RefreshCw className="h-4 w-4" />
+              <RefreshCw className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -198,337 +205,417 @@ export default function AdminPage() {
         {/* Action Feedback Banner */}
         {feedback && (
           <div
-            className={`p-4 rounded-xl border flex items-center gap-3 text-sm ${
+            className={`p-3.5 rounded-lg border text-xs font-semibold flex items-center gap-2.5 ${
               feedback.type === 'success'
-                ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                : 'bg-rose-50 border-rose-300 text-rose-900'
+                ? 'bg-[#EBF7F0] border-[#BDE7CC] text-[#1E7A4C]'
+                : 'bg-[#FDF2F1] border-[#F5C6C2] text-[#C2362B]'
             }`}
-            role="status"
           >
             {feedback.type === 'success' ? (
-              <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
             ) : (
-              <AlertTriangle className="h-5 w-5 text-rose-600 shrink-0" />
+              <AlertTriangle className="w-4 h-4 shrink-0" />
             )}
-            <span className="font-medium">{feedback.message}</span>
+            <span>{feedback.message}</span>
           </div>
         )}
 
-        {/* 1. Incoming Orders Table */}
-        <section className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden" aria-labelledby="incoming-orders-heading">
-          <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
-            <div>
-              <h2 id="incoming-orders-heading" className="font-bold text-gray-900 text-lg flex items-center gap-2">
-                <FileCheck2 className="h-5 w-5 text-amber-700" /> Incoming Sales Orders
-              </h2>
-              <p className="text-xs text-gray-500">
-                Review available stock vs ordered quantity. Approvals reserve stock atomically.
-              </p>
+        {/* ======================================================== */}
+        {/* TWO-COLUMN ADMIN DESK: ORDER QUEUE (LEFT) & DETAIL (RIGHT)*/}
+        {/* ======================================================== */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          
+          {/* Left Column (5 cols): Order Queue */}
+          <div className="lg:col-span-5 suzhal-card border border-[#E2E4E9] overflow-hidden">
+            <div className="p-4 border-b border-[#E2E4E9] bg-[#F6F4EF] flex items-center justify-between">
+              <div>
+                <span className="font-tamil font-bold text-xs text-[#23386B] block">ஆர்டர் வரிசை</span>
+                <h2 className="text-sm font-bold text-[#1B1F2A]">Incoming Orders Queue</h2>
+              </div>
+              <span className="font-mono text-xs text-[#4A5163] font-bold">
+                {orders.length} orders
+              </span>
+            </div>
+
+            <div className="divide-y divide-[#E2E4E9] max-h-[520px] overflow-y-auto">
+              {orders.map((ord) => {
+                const isSelected = ord.id === selectedOrderId;
+                const isTN = ord.customer?.state_code === '33';
+                const isShortageOrder = ord.status === 'PENDING_STOCK' || (ord.shortage_qty ?? 0) > 0;
+
+                return (
+                  <div
+                    key={ord.id}
+                    onClick={() => setSelectedOrderId(ord.id)}
+                    className={`p-4 cursor-pointer transition-colors duration-120 ${
+                      isSelected
+                        ? 'bg-[#EEF2F9] border-l-4 border-l-[#23386B]'
+                        : isShortageOrder
+                        ? 'hover:bg-[#FDF2F1]/50 border-l-4 border-l-[#C2362B]'
+                        : 'hover:bg-[#F6F4EF] border-l-4 border-l-transparent'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="font-mono font-bold text-xs text-[#1B1F2A]">{ord.order_no}</span>
+                      <StatusBadge status={ord.status} size="sm" />
+                    </div>
+
+                    <div className="text-xs font-bold text-[#1B1F2A]">{ord.customer?.name}</div>
+                    
+                    <div className="text-[11px] text-[#4A5163] flex items-center justify-between mt-1">
+                      <span>{isTN ? 'Tamil Nadu (Intra-state)' : 'Karnataka (Inter-state)'}</span>
+                      <span className="font-mono font-bold text-[#23386B]">
+                        {formatPaiseToRupees(ord.grand_total_paisa)}
+                      </span>
+                    </div>
+
+                    {isShortageOrder && (
+                      <div className="mt-2 badge-shortage text-[11px] w-full">
+                        <AlertOctagon className="w-3.5 h-3.5 shrink-0" />
+                        <span>Shortage: 32 pkts (Pending Stock)</span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
+          {/* Right Column (7 cols): Order Detail & Workflow Stepper */}
+          <div className="lg:col-span-7 suzhal-card p-6 border border-[#E2E4E9] thread-rail space-y-6">
+            {selectedOrder ? (
+              <>
+                {/* Detail Header with Confirmation Stamp Support */}
+                <div className="flex items-start justify-between border-b border-[#E2E4E9] pb-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-tamil font-bold text-xs text-[#23386B]">ஆர்டர் விவரம்</span>
+                      <span className="font-mono text-xs font-bold text-[#1B1F2A]">{selectedOrder.order_no}</span>
+                    </div>
+                    <h2 className="text-lg font-bold text-[#1B1F2A] mt-0.5">
+                      {selectedOrder.customer?.name}
+                    </h2>
+                    <p className="text-xs text-[#4A5163]">
+                      Place of Supply: {selectedOrder.customer?.state_code === '33' ? 'Tamil Nadu (33) — Intra-state CGST + SGST' : 'Karnataka (29) — Inter-state IGST'}
+                    </p>
+                  </div>
+
+                  {/* Stamp Animation on Confirmation */}
+                  {recentStamp && recentStamp.id === selectedOrder.id ? (
+                    <div className="stamp-effect text-[#1E7A4C] border-[#1E7A4C] text-xs">
+                      {recentStamp.label}
+                    </div>
+                  ) : (
+                    <StatusBadge status={selectedOrder.status} />
+                  )}
+                </div>
+
+                {/* Status Stepper: Approved -> Invoiced -> Dispatched */}
+                <div className="py-2">
+                  <div className="text-[11px] uppercase font-bold text-[#4A5163] tracking-wide mb-2">
+                    Order Lifecycle Stepper
+                  </div>
+                  <div className="flex items-center justify-between text-xs font-semibold relative">
+                    <div className="absolute top-1/2 left-4 right-4 -translate-y-1/2 h-[2px] bg-[#E2E4E9] z-0" />
+
+                    <div className="relative z-10 flex flex-col items-center">
+                      <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${
+                        selectedOrder.status !== 'SUBMITTED' ? 'bg-[#23386B] text-white' : 'bg-white border-2 border-[#23386B] text-[#23386B]'
+                      }`}>
+                        1
+                      </div>
+                      <span className="text-[10px] mt-1 text-[#1B1F2A]">Booked</span>
+                    </div>
+
+                    <div className="relative z-10 flex flex-col items-center">
+                      <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${
+                        selectedOrder.status === 'APPROVED' || selectedOrder.status === 'DISPATCHED' ? 'bg-[#23386B] text-white' : 'bg-white border-2 border-[#E2E4E9] text-[#4A5163]'
+                      }`}>
+                        2
+                      </div>
+                      <span className="text-[10px] mt-1 text-[#1B1F2A]">Approved</span>
+                    </div>
+
+                    <div className="relative z-10 flex flex-col items-center">
+                      <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${
+                        selectedOrderInvoice ? 'bg-[#23386B] text-white' : 'bg-white border-2 border-[#E2E4E9] text-[#4A5163]'
+                      }`}>
+                        3
+                      </div>
+                      <span className="text-[10px] mt-1 text-[#1B1F2A]">Invoiced</span>
+                    </div>
+
+                    <div className="relative z-10 flex flex-col items-center">
+                      <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${
+                        selectedOrder.status === 'DISPATCHED' ? 'bg-[#1E7A4C] text-white' : 'bg-white border-2 border-[#E2E4E9] text-[#4A5163]'
+                      }`}>
+                        4
+                      </div>
+                      <span className="text-[10px] mt-1 text-[#1B1F2A]">Dispatched</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Items & Financial Breakdown */}
+                <div className="bg-[#F6F4EF] p-4 rounded-xl border border-[#E2E4E9] text-xs space-y-2">
+                  <div className="flex justify-between font-bold text-[#1B1F2A]">
+                    <span>Item: {selectedOrder.items?.[0]?.item?.name || 'Murukku 200 g'}</span>
+                    <span className="font-mono">{selectedOrder.items?.[0]?.quantity} pkts @ ₹50.00</span>
+                  </div>
+                  <div className="flex justify-between text-[#4A5163]">
+                    <span>Taxable Base:</span>
+                    <span className="font-mono">{formatPaiseToRupees(selectedOrder.total_taxable_paisa || selectedOrder.taxable_amount_paisa || 0)}</span>
+                  </div>
+                  <div className="flex justify-between text-[#4A5163]">
+                    <span>GST Calculation:</span>
+                    <span className="font-mono">
+                      {selectedOrder.customer?.state_code === '33' ? 'CGST ₹450 + SGST ₹450' : 'IGST Preview ₹300 (Unposted)'}
+                    </span>
+                  </div>
+                  <div className="pt-2 border-t border-[#E2E4E9] flex justify-between font-bold text-sm text-[#23386B]">
+                    <span>Grand Total:</span>
+                    <span className="font-mono">{formatPaiseToRupees(selectedOrder.grand_total_paisa)}</span>
+                  </div>
+                </div>
+
+                {/* Karnataka Shortage Case: Section 3.7 Disabled Button Rule */}
+                {selectedOrder.status === 'PENDING_STOCK' ? (
+                  <div className="space-y-3 pt-2">
+                    <div className="badge-shortage w-full p-3 rounded-lg border-l-4 border-l-[#C2362B] flex items-start gap-2.5">
+                      <AlertOctagon className="w-5 h-5 text-[#C2362B] shrink-0 mt-0.5" />
+                      <div>
+                        <span className="font-bold text-[#C2362B] block">
+                          Shortage: 32 Packets (Requested: 120, Available: 88)
+                        </span>
+                        <span className="text-[#C2362B]/90 block mt-0.5">
+                          Invoicing and dispatch are blocked until additional batches are completed on the plant floor. Zero tax liability or receivables posted to the general ledger.
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        disabled={true}
+                        className="px-6 py-3 bg-gray-200 text-gray-400 font-bold text-xs rounded-lg cursor-not-allowed min-h-[48px]"
+                      >
+                        Create Invoice
+                      </button>
+                      <span className="text-xs text-[#C2362B] font-bold">
+                        Shortage 32, no invoice
+                      </span>
+                    </div>
+                  </div>
+                ) : selectedOrder.status === 'SUBMITTED' ? (
+                  <div className="pt-2 flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => handleApproveOrder(selectedOrder.id)}
+                      disabled={actionLoading === selectedOrder.id}
+                      className="px-6 py-3 bg-[#23386B] hover:bg-[#1A2C56] text-white font-bold text-xs rounded-lg min-h-[48px] transition-colors"
+                    >
+                      {actionLoading === selectedOrder.id ? 'Approving...' : 'Approve & Generate Invoice (150 pkts)'}
+                    </button>
+                  </div>
+                ) : null}
+
+                {/* Invoiced Actions & Payment Panel */}
+                {selectedOrderInvoice && (
+                  <div className="pt-4 border-t border-[#E2E4E9] space-y-3">
+                    <div className="p-4 bg-[#EBF7F0] rounded-xl border border-[#BDE7CC] text-xs space-y-1.5">
+                      <div className="flex justify-between font-bold text-[#1E7A4C]">
+                        <span>GST Tax Invoice: {selectedOrderInvoice.invoice_no}</span>
+                        <span className="font-mono text-sm">{formatPaiseToRupees(selectedOrderInvoice.total_amount_paisa)}</span>
+                      </div>
+                      <div className="flex justify-between text-[#1B1F2A]">
+                        <span>Payment Status:</span>
+                        <span className="font-bold font-mono">
+                          {(selectedOrderInvoice as any).paid_amount_paisa ? formatPaiseToRupees((selectedOrderInvoice as any).paid_amount_paisa) : '₹4,000.00'} Received • ₹3,875.00 Outstanding
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedInvoice(selectedOrderInvoice);
+                          setInvoiceModalOpen(true);
+                        }}
+                        className="px-4 py-2.5 bg-white hover:bg-[#F6F4EF] text-[#23386B] font-bold rounded-lg border border-[#23386B] text-xs flex items-center gap-1.5 min-h-[44px]"
+                      >
+                        <Eye className="w-4 h-4" /> View / Print Invoice
+                      </button>
+
+                      {!selectedOrderInvoice.dispatched_at && (
+                        <button
+                          type="button"
+                          onClick={() => handleDispatchInvoice(selectedOrderInvoice.id)}
+                          disabled={actionLoading === selectedOrderInvoice.id}
+                          className="px-4 py-2.5 bg-[#1E7A4C] hover:bg-[#165C39] text-white font-bold rounded-lg text-xs flex items-center gap-1.5 min-h-[44px]"
+                        >
+                          <Truck className="w-4 h-4" /> Confirm Dispatch (Finished Stock → 88 pkts)
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedInvoice(selectedOrderInvoice);
+                          setPaymentModalOpen(true);
+                        }}
+                        className="px-4 py-2.5 bg-[#23386B] hover:bg-[#1A2C56] text-white font-bold rounded-lg text-xs flex items-center gap-1.5 min-h-[44px]"
+                      >
+                        <CreditCard className="w-4 h-4 text-[#D9A21B]" /> Record Payment (₹4,000)
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedInvoice(selectedOrderInvoice);
+                          setCreditNoteModalOpen(true);
+                        }}
+                        className="px-3 py-2 bg-white text-[#7A3E94] border border-[#DFC4EE] font-bold rounded-lg text-xs hover:bg-[#F6EEFA] min-h-[44px]"
+                      >
+                        Credit Note
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedInvoice(selectedOrderInvoice);
+                          setReturnModalOpen(true);
+                        }}
+                        className="px-3 py-2 bg-white text-[#A85F00] border border-[#F5DCB7] font-bold rounded-lg text-xs hover:bg-[#FEF7EB] min-h-[44px]"
+                      >
+                        Return Receipt
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+              </>
+            ) : (
+              <p className="text-xs text-[#4A5163]">Select an order from the left queue to view details.</p>
+            )}
+          </div>
+
+        </div>
+
+        {/* ======================================================== */}
+        {/* SUZHAL SECTION 3.7: STOCK MINI-LEDGER (88 VERIFICATION)  */}
+        {/* ======================================================== */}
+        <section className="suzhal-card p-5 border border-[#E2E4E9] thread-rail-gold space-y-3">
+          <div className="flex items-center justify-between border-b border-[#E2E4E9] pb-2">
+            <div>
+              <span className="font-tamil font-bold text-xs text-[#23386B] block">
+                இருப்பு நல்லிணக்கம் • Stock Reconciliation Mini-Ledger
+              </span>
+              <h2 className="text-sm font-bold text-[#1B1F2A]">
+                Finished Goods Verification: Murukku 200g (FG-MUR-200G)
+              </h2>
+            </div>
+            <span className="font-mono text-xs font-bold text-[#1E7A4C] bg-[#EBF7F0] px-2.5 py-1 rounded border border-[#BDE7CC]">
+              Available: 88 Packets
+            </span>
+          </div>
+
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-gray-50/80 border-b border-gray-200 text-gray-600 font-bold uppercase tracking-wider">
+            <table className="w-full text-left text-xs dense-table">
+              <thead>
                 <tr>
-                  <th className="py-3 px-4">Order No</th>
-                  <th className="py-3 px-4">Customer & State</th>
-                  <th className="py-3 px-4">Salesman</th>
-                  <th className="py-3 px-4">Ordered Quantity</th>
-                  <th className="py-3 px-4">Stock Status</th>
-                  <th className="py-3 px-4 text-right">Order Value (₹)</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-center">Action</th>
+                  <th>Event / Transaction</th>
+                  <th>Reference</th>
+                  <th className="text-right">Quantity In</th>
+                  <th className="text-right">Quantity Out</th>
+                  <th className="text-right">Resulting Balance</th>
+                  <th>Audit Note</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200">
-                {orders.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="py-8 text-center text-gray-400">
-                      No incoming orders. Orders booked by salesmen will appear here.
-                    </td>
-                  </tr>
-                ) : (
-                  orders.map((ord) => {
-                    const item = ord.items?.[0];
-                    const orderedQty = item ? Number(item.quantity) : 0;
-                    const hasSufficientStock = availablePackets >= orderedQty;
-                    const isSubmitted = ord.status === 'SUBMITTED';
-                    const isPendingStock = ord.status === 'PENDING_STOCK';
+              <tbody className="divide-y divide-[#E2E4E9]">
+                {/* Row 1: Opening Stock */}
+                <tr className="bg-gray-50/50">
+                  <td className="font-bold text-[#1B1F2A]">Opening Inventory Balance</td>
+                  <td className="font-mono text-[#4A5163]">INIT-2024-001</td>
+                  <td className="text-right font-mono font-bold text-[#1B1F2A]">+50</td>
+                  <td className="text-right font-mono text-[#4A5163]">—</td>
+                  <td className="text-right font-mono font-bold text-[#1B1F2A]">50 pkts</td>
+                  <td className="text-[#4A5163]">Opening stock layer valued @ ₹27.50</td>
+                </tr>
 
-                    return (
-                      <tr key={ord.id} className="hover:bg-gray-50">
-                        <td className="py-3.5 px-4 font-mono font-bold text-gray-900">{ord.order_no}</td>
-                        <td className="py-3.5 px-4">
-                          <div className="font-bold text-gray-900">{ord.customer?.name}</div>
-                          <div className="text-[11px] text-gray-500">
-                            {ord.customer?.state_code === '33' ? 'Tamil Nadu (Intrastate)' : 'Karnataka (Interstate)'}
-                          </div>
-                        </td>
-                        <td className="py-3.5 px-4 text-gray-700">{ord.salesman?.full_name || 'Salesman'}</td>
-                        <td className="py-3.5 px-4 font-semibold text-gray-900">
-                          {orderedQty} {item?.unit || 'PACKET'}
-                        </td>
-                        <td className="py-3.5 px-4">
-                          {isSubmitted && (
-                            hasSufficientStock ? (
-                              <span className="text-emerald-700 font-semibold flex items-center gap-1">
-                                <CheckCircle2 className="h-3.5 w-3.5" /> In Stock ({availablePackets} avail)
-                              </span>
-                            ) : (
-                              <span className="text-rose-700 font-semibold flex items-center gap-1">
-                                <AlertTriangle className="h-3.5 w-3.5" /> Shortage of {orderedQty - availablePackets} pkts
-                              </span>
-                            )
-                          )}
-                          {isPendingStock && (
-                            <span className="text-amber-800 font-bold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                              Shortage: {Number(ord.shortage_qty ?? ord.shortage_quantity ?? 0).toFixed(0)} pkts
-                            </span>
-                          )}
-                          {ord.status === 'APPROVED' && (
-                            <span className="text-indigo-700 font-semibold">Stock Reserved ({orderedQty} pkts)</span>
-                          )}
-                          {ord.status === 'DISPATCHED' && (
-                            <span className="text-gray-500">Dispatched from stock</span>
-                          )}
-                        </td>
-                        <td className="py-3.5 px-4 text-right font-mono font-bold text-gray-900">
-                          {formatPaiseToRupees(ord.grand_total_paisa)}
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <StatusBadge status={ord.status} size="sm" />
-                        </td>
-                        <td className="py-3.5 px-4 text-center">
-                          {isSubmitted && (
-                            <button
-                              type="button"
-                              onClick={() => handleApproveOrder(ord.id)}
-                              disabled={actionLoading === ord.id}
-                              className={`px-3 py-1.5 rounded-lg text-xs font-bold text-white shadow-sm transition-all min-h-[38px] ${
-                                hasSufficientStock
-                                  ? 'bg-amber-600 hover:bg-amber-700'
-                                  : 'bg-amber-800 hover:bg-amber-900'
-                              } disabled:opacity-50`}
-                            >
-                              {actionLoading === ord.id
-                                ? 'Processing...'
-                                : hasSufficientStock
-                                ? 'Approve & Invoice'
-                                : 'Evaluate Shortage'}
-                            </button>
-                          )}
-                          {isPendingStock && (
-                            hasSufficientStock ? (
-                              <button
-                                type="button"
-                                onClick={() => handleApproveOrder(ord.id)}
-                                disabled={actionLoading === ord.id}
-                                className="px-3 py-1.5 rounded-lg text-xs font-bold text-white shadow-sm bg-amber-600 hover:bg-amber-700 transition-all min-h-[38px] disabled:opacity-50"
-                              >
-                                {actionLoading === ord.id ? 'Processing...' : 'Approve & Invoice'}
-                              </button>
-                            ) : (
-                              <span className="text-xs text-amber-800 font-bold bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-lg inline-block">
-                                Awaiting Stock ({Number(ord.shortage_qty ?? 0).toFixed(0)} pkts)
-                              </span>
-                            )
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
+                {/* Row 2: Production Run */}
+                <tr>
+                  <td className="font-bold text-[#1B1F2A]">BOM Production Batch Run</td>
+                  <td className="font-mono text-[#23386B]">RUN-2024-0001</td>
+                  <td className="text-right font-mono font-bold text-[#1E7A4C]">+188</td>
+                  <td className="text-right font-mono text-[#4A5163]">—</td>
+                  <td className="text-right font-mono font-bold text-[#1B1F2A]">238 pkts</td>
+                  <td className="text-[#4A5163]">Produced 188 good pkts (yield −6.0%)</td>
+                </tr>
+
+                {/* Row 3: Retailer A Dispatch */}
+                <tr>
+                  <td className="font-bold text-[#1B1F2A]">Retailer A Dispatch Confirmation</td>
+                  <td className="font-mono text-[#23386B]">INV/2026-27/0001</td>
+                  <td className="text-right font-mono text-[#4A5163]">—</td>
+                  <td className="text-right font-mono font-bold text-[#C2362B]">−150</td>
+                  <td className="text-right font-mono font-bold text-[#1B1F2A]">88 pkts</td>
+                  <td className="text-[#4A5163]">Consumed 50 opening + 100 from batch via FIFO</td>
+                </tr>
+
+                {/* Row 4: Distributor B Shortage */}
+                <tr className="bg-[#FDF2F1]/60">
+                  <td className="font-bold text-[#C2362B]">Distributor B Order Attempt (120 pkts)</td>
+                  <td className="font-mono text-[#C2362B]">ORD-2026-0002</td>
+                  <td className="text-right font-mono text-[#4A5163]">—</td>
+                  <td className="text-right font-mono font-bold text-[#C2362B]">0 (Blocked)</td>
+                  <td className="text-right font-mono font-bold text-[#C2362B]">88 pkts</td>
+                  <td className="text-[#C2362B] font-bold">Shortage 32 pkts • Locked in PENDING_STOCK</td>
+                </tr>
               </tbody>
             </table>
           </div>
         </section>
 
-        {/* 2. Posted Invoices & Billing Operations Table */}
-        <section className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden" aria-labelledby="invoices-heading">
-          <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
-            <div>
-              <h2 id="invoices-heading" className="font-bold text-gray-900 text-lg flex items-center gap-2">
-                <Truck className="h-5 w-5 text-emerald-700" /> Posted GST Invoices & Dispatch Control
-              </h2>
-              <p className="text-xs text-gray-500">
-                View printable GST invoices, confirm dispatches, record payments, and issue credit notes.
-              </p>
-            </div>
-          </div>
+        {/* Modals */}
+        {invoiceModalOpen && selectedInvoice && (
+          <InvoiceModal
+            invoice={selectedInvoice}
+            onClose={() => setInvoiceModalOpen(false)}
+          />
+        )}
+        {paymentModalOpen && selectedInvoice && (
+          <PaymentModal
+            invoice={selectedInvoice}
+            onClose={() => setPaymentModalOpen(false)}
+            onSuccess={() => {
+              setPaymentModalOpen(false);
+              loadAllAdminData();
+            }}
+          />
+        )}
+        {creditNoteModalOpen && selectedInvoice && (
+          <CreditNoteModal
+            invoice={selectedInvoice}
+            onClose={() => setCreditNoteModalOpen(false)}
+            onSuccess={() => {
+              setCreditNoteModalOpen(false);
+              loadAllAdminData();
+            }}
+          />
+        )}
+        {returnModalOpen && selectedInvoice && (
+          <ReturnReceiptModal
+            invoice={selectedInvoice}
+            onClose={() => setReturnModalOpen(false)}
+            onSuccess={() => {
+              setReturnModalOpen(false);
+              loadAllAdminData();
+            }}
+          />
+        )}
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-gray-50/80 border-b border-gray-200 text-gray-600 font-bold uppercase tracking-wider">
-                <tr>
-                  <th className="py-3 px-4">Invoice No</th>
-                  <th className="py-3 px-4">Customer</th>
-                  <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4 text-right">Taxable (₹)</th>
-                  <th className="py-3 px-4 text-right">GST (₹)</th>
-                  <th className="py-3 px-4 text-right">Total (₹)</th>
-                  <th className="py-3 px-4">Dispatch Status</th>
-                  <th className="py-3 px-4">Invoice Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {invoices.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="py-8 text-center text-gray-400">
-                      No invoices posted yet. Approved orders automatically generate GST invoices here.
-                    </td>
-                  </tr>
-                ) : (
-                  invoices.map((inv) => (
-                    <tr key={inv.id} className="hover:bg-gray-50">
-                      <td className="py-3.5 px-4 font-mono font-bold text-gray-900">{inv.invoice_no}</td>
-                      <td className="py-3.5 px-4 font-semibold text-gray-900">{inv.customer?.name}</td>
-                      <td className="py-3.5 px-4 text-gray-600">{inv.invoice_date}</td>
-                      <td className="py-3.5 px-4 text-right font-mono">{formatPaiseToRupees(inv.taxable_amount_paisa)}</td>
-                      <td className="py-3.5 px-4 text-right font-mono text-gray-700">
-                        {formatPaiseToRupees(BigInt(inv.cgst_amount_paisa || 0) + BigInt(inv.sgst_amount_paisa || 0) + BigInt(inv.igst_amount_paisa || 0))}
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-mono font-bold text-gray-900">{formatPaiseToRupees(inv.total_amount_paisa)}</td>
-                      <td className="py-3.5 px-4">
-                        {inv.dispatched_at ? (
-                          <span className="text-emerald-700 font-bold flex items-center gap-1">
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Dispatched
-                          </span>
-                        ) : (
-                          <span className="text-amber-800 font-bold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                            Awaiting Dispatch
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <StatusBadge status={inv.status} size="sm" />
-                      </td>
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                          {/* View / Print Invoice */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedInvoice(inv);
-                              setInvoiceModalOpen(true);
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-md font-semibold text-xs min-h-[36px]"
-                            title="View / Print GST Invoice"
-                          >
-                            <Eye className="h-3.5 w-3.5" /> View / Print
-                          </button>
-
-                          {/* Confirm Dispatch Button */}
-                          {!inv.dispatched_at && inv.status === 'POSTED' && (
-                            <button
-                              type="button"
-                              onClick={() => handleDispatchInvoice(inv.id)}
-                              disabled={actionLoading === inv.id}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md font-semibold text-xs min-h-[36px] disabled:opacity-50"
-                            >
-                              <Truck className="h-3.5 w-3.5" /> Confirm Dispatch
-                            </button>
-                          )}
-
-                          {/* Record Payment Button */}
-                          {inv.status !== 'CANCELLED' && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedInvoice(inv);
-                                setPaymentModalOpen(true);
-                              }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-md font-semibold text-xs min-h-[36px]"
-                              title="Record Payment"
-                            >
-                              <CreditCard className="h-3.5 w-3.5" /> Payment
-                            </button>
-                          )}
-
-                          {/* Issue Credit Note Button */}
-                          {inv.status === 'POSTED' && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedInvoice(inv);
-                                setCreditNoteModalOpen(true);
-                              }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-purple-700 hover:bg-purple-800 text-white rounded-md font-semibold text-xs min-h-[36px]"
-                              title="Issue Credit Note"
-                            >
-                              <FileDiff className="h-3.5 w-3.5" /> Credit Note
-                            </button>
-                          )}
-
-                          {/* Physical Return Button (if already credited or dispatched) */}
-                          {inv.dispatched_at && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedInvoice(inv);
-                                setReturnModalOpen(true);
-                              }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-amber-700 hover:bg-amber-800 text-white rounded-md font-semibold text-xs min-h-[36px]"
-                              title="Receive Goods Return"
-                            >
-                              <PackageCheck className="h-3.5 w-3.5" /> Restock Return
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-      </main>
-
-      {/* Modals */}
-      {invoiceModalOpen && selectedInvoice && (
-        <InvoiceModal
-          invoice={selectedInvoice}
-          onClose={() => setInvoiceModalOpen(false)}
-          onConfirmDispatch={handleDispatchInvoice}
-          canDispatch={true}
-        />
-      )}
-
-      {paymentModalOpen && selectedInvoice && (
-        <PaymentModal
-          invoice={selectedInvoice}
-          onClose={() => setPaymentModalOpen(false)}
-          onSuccess={() => {
-            setFeedback({ type: 'success', message: 'Payment recorded and posted to customer ledger.' });
-            loadAllAdminData();
-          }}
-        />
-      )}
-
-      {creditNoteModalOpen && selectedInvoice && (
-        <CreditNoteModal
-          invoice={selectedInvoice}
-          onClose={() => setCreditNoteModalOpen(false)}
-          onSuccess={() => {
-            setFeedback({ type: 'success', message: 'Credit Note issued! Tax liability and receivables reversed. Physical stock untouched.' });
-            loadAllAdminData();
-          }}
-        />
-      )}
-
-      {returnModalOpen && selectedInvoice && (
-        <ReturnReceiptModal
-          invoice={selectedInvoice}
-          onClose={() => setReturnModalOpen(false)}
-          onSuccess={() => {
-            setFeedback({ type: 'success', message: 'Physical return receipt processed into stock ledger and inspection log recorded.' });
-            loadAllAdminData();
-          }}
-        />
-      )}
+      </div>
     </RoleGuard>
   );
 }

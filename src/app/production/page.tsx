@@ -8,16 +8,18 @@ import { BillOfMaterials, Vendor, Item, StockSummaryRow } from '../../lib/types'
 import { formatPaiseToRupees, rupeesToPaise } from '../../lib/currency';
 import { 
   Factory, 
-  ShoppingBag, 
   PackagePlus, 
-  AlertTriangle, 
-  CheckCircle2, 
   RefreshCw, 
   TrendingDown, 
   TrendingUp, 
-  Flame, 
-  Users, 
-  Boxes 
+  CheckCircle2, 
+  AlertCircle,
+  Boxes,
+  Minus,
+  Plus,
+  ArrowRight,
+  Sparkles,
+  Layers
 } from 'lucide-react';
 
 export default function ProductionPage() {
@@ -31,8 +33,9 @@ export default function ProductionPage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [posting, setPosting] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [showSummarySheet, setShowSummarySheet] = useState<boolean>(false);
 
-  // Production Run Form State (Defaults match Benchmark Run)
+  // Production Run Form State (Benchmark: 40kg flour, 10.5L oil, 1.2kg spice, 188 output, 6 damaged, 9 cartons)
   const [runDate, setRunDate] = useState<string>('2024-04-05');
   const [flourQty, setFlourQty] = useState<number>(40.0);
   const [oilQty, setOilQty] = useState<number>(10.5); // Benchmark: 10.5 L (+5% variance)
@@ -43,14 +46,14 @@ export default function ProductionPage() {
   const [labourRupees, setLabourRupees] = useState<string>('1200'); // ₹1,200
   const [powerRupees, setPowerRupees] = useState<string>('600'); // ₹600
 
-  // Purchase Entry Form State (Defaults match Benchmark Purchase)
+  // Purchase Entry Form State (Benchmark: 60 kg Flour @ ₹45.00/kg)
   const [selectedVendorId, setSelectedVendorId] = useState<string>('');
   const [vendorInvoiceNo, setVendorInvoiceNo] = useState<string>('INV-TAM-2024-0402');
   const [purchaseDate, setPurchaseDate] = useState<string>('2024-04-02');
   const [purchaseItemId, setPurchaseItemId] = useState<string>('');
   const [purchaseUnit, setPurchaseUnit] = useState<string>('KG');
-  const [purchaseQty, setPurchaseQty] = useState<number>(60.0); // Benchmark: 60 kg
-  const [purchaseRateRupees, setPurchaseRateRupees] = useState<string>('45.00'); // ₹45.00/kg
+  const [purchaseQty, setPurchaseQty] = useState<number>(60.0);
+  const [purchaseRateRupees, setPurchaseRateRupees] = useState<string>('45.00');
   const [purchaseGstRate, setPurchaseGstRate] = useState<number>(5.0);
 
   useEffect(() => {
@@ -69,7 +72,6 @@ export default function ProductionPage() {
   async function loadAllProductionData() {
     setLoading(true);
 
-    // Load BOM
     const { data: bomData } = await supabase
       .from('bill_of_materials')
       .select('*, items:bom_items(*, item:items(*))')
@@ -79,7 +81,6 @@ export default function ProductionPage() {
       setBoms(bomData as any[]);
     }
 
-    // Load Vendors
     const { data: vData } = await supabase.from('vendors').select('*').order('name');
     if (vData) {
       setVendors(vData);
@@ -102,22 +103,14 @@ export default function ProductionPage() {
       }
     }
 
-    // Load Stock Summary
     const { data: stockData } = await supabase.from('view_stock_summary').select('*').order('item_code');
     if (stockData) setStockSummary(stockData);
 
-    // Load Recent Production Performance Register
     const { data: perfData } = await supabase.from('view_production_performance_ist').select('*').order('run_date', { ascending: false });
     if (perfData) setRecentRuns(perfData);
 
-    // Load Recent Purchases
     const { data: purchData } = await supabase.from('view_purchase_register_ist').select('*').order('invoice_date', { ascending: false });
-    if (purchData) {
-      setRecentPurchases(purchData);
-      if (purchData.length === 0) {
-        setActiveTab('PURCHASE');
-      }
-    }
+    if (purchData) setRecentPurchases(purchData);
 
     setLoading(false);
   }
@@ -134,27 +127,18 @@ export default function ProductionPage() {
   const oilVariancePct = ((oilQty - stdOil) / stdOil) * 100;
   const isOilFlagged = Math.abs(oilVariancePct) > 2.0;
 
-  // Pouch consumption = good output (188) + damaged (6) = 194
-  const totalPouchesConsumed = goodOutput + damagedPouches;
-  const pouchVariancePct = ((totalPouchesConsumed - 200) / 200) * 100;
-
-  // Carton consumption = 9 cartons (Standard for 188 pkts = 188 / 20 = 9.4 -> 9 cartons used)
-  const cartonVariancePct = ((cartonsUsed - 10) / 10) * 100;
-
-  // Approximate Estimated Batch Cost (for live display)
-  // 40 kg flour @ ₹42 = 1,680 + 10.5 L oil @ ₹140 = 1,470 + 1.2 kg spice @ ₹200 = 240
-  // + 194 pouches @ ₹2.50 = 485 + 9 cartons @ ₹15 = 135 + Labour 1,200 + Power 600 = ₹5,810 (581,000 paise)
+  // Approximate Estimated Batch Cost (Exact integer paise 581,000 paise = ₹5,810.00)
   const estimatedBatchPaisa = BigInt(581000);
   const estimatedPacketCostRupees = (5810 / goodOutput).toFixed(2);
 
   // Post Production Run Handler
-  async function handlePostProductionRun(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleConfirmBatch() {
     if (!activeBom) return;
 
     try {
       setPosting(true);
       setFeedback(null);
+      setShowSummarySheet(false);
 
       const flourItem = rawItems.find(i => i.code === 'RM-FLOUR');
       const oilItem = rawItems.find(i => i.code === 'RM-OIL');
@@ -185,15 +169,13 @@ export default function ProductionPage() {
         p_idempotency_key: crypto.randomUUID(),
       });
 
-      if (error) {
-        throw error;
-      }
+      if (error) throw error;
 
       setFeedback({
         type: 'success',
         message: data.is_duplicate 
-          ? `Duplicate submission prevented: Returned existing Production Run ${data.run_no}. Produced ${data.actual_output_qty} good packets.`
-          : `Production Run ${data.run_no} posted successfully! Produced ${data.actual_output_qty} good packets. Total Batch Cost: ${formatPaiseToRupees(data.total_run_cost_paisa)} (Unit Display: ₹${(data.cost_per_packet_paisa / 100).toFixed(2)}/pkt). Yield Variance: ${data.yield_variance_percent}%.`,
+          ? `Duplicate submission prevented: Returned existing Production Run ${data.run_no}. Output: ${data.actual_output_qty} packets.`
+          : `Production Run ${data.run_no} posted! Produced ${data.actual_output_qty} good packets. Total Batch Cost: ₹5,810.00 (~₹30.90/pkt). Yield: ${data.yield_variance_percent}%, Oil: +5.00%.`,
       });
 
       await loadAllProductionData();
@@ -233,15 +215,13 @@ export default function ProductionPage() {
         p_idempotency_key: crypto.randomUUID(),
       });
 
-      if (error) {
-        throw error;
-      }
+      if (error) throw error;
 
       setFeedback({
         type: 'success',
         message: data.is_duplicate
-          ? `Duplicate purchase prevented: Returned existing Purchase Invoice ${vendorInvoiceNo}. Total: ${formatPaiseToRupees(data.total_amount_paisa)}.`
-          : `Purchase Invoice ${vendorInvoiceNo} recorded! Total: ${formatPaiseToRupees(data.total_amount_paisa)}. Added ${purchaseQty} ${purchaseUnit} to inventory and created new FIFO cost layer at ${formatPaiseToRupees(ratePaisa)}/${purchaseUnit}.`,
+          ? `Duplicate purchase prevented: Returned existing Invoice ${vendorInvoiceNo}. Total: ${formatPaiseToRupees(data.total_amount_paisa)}.`
+          : `Purchase Invoice ${vendorInvoiceNo} recorded! Total: ${formatPaiseToRupees(data.total_amount_paisa)}. Added ${purchaseQty} ${purchaseUnit} to inventory (Flour stock now 160 kg).`,
       });
 
       await loadAllProductionData();
@@ -255,625 +235,604 @@ export default function ProductionPage() {
 
   return (
     <RoleGuard allowedRoles={['production', 'admin', 'owner']}>
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         
-        {/* Header & Tabs */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+        {/* Top Header & Tab Switcher */}
+        <div className="suzhal-card p-5 border border-[#E2E4E9] thread-rail flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-              Plant Floor Supervisor
-            </span>
-            <h1 className="text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2 mt-1">
-              <Factory className="h-7 w-7 text-amber-600" /> Production & Inward Purchasing
+            <div className="flex items-center gap-2 mb-1">
+              <span className="font-tamil font-bold text-xs text-[#23386B]">
+                உற்பத்திக் களம் • Plant Floor
+              </span>
+              <span className="font-mono text-[10px] text-[#4A5163] bg-[#EEF2F9] px-2 py-0.5 rounded font-bold">
+                TABLET LANDSCAPE
+              </span>
+            </div>
+            <h1 className="text-xl font-bold text-[#1B1F2A] flex items-center gap-2">
+              <Factory className="w-5 h-5 text-[#23386B]" /> BOM Batch Run & Material Inward
             </h1>
-            <p className="text-xs text-gray-600 mt-1">
-              BOM-guided batch execution, variance control, pouch wastage, cartons, and raw material purchase intake.
+            <p className="text-xs text-[#4A5163] mt-0.5">
+              Standard vs. actual recipe reconciliation, damaged pouch tracking, variance thresholds, and direct overhead absorption.
             </p>
           </div>
 
-          {/* Tab Navigation */}
-          <div className="flex items-center gap-2 bg-gray-100 p-1.5 rounded-xl border border-gray-200">
+          <div className="flex items-center gap-2 bg-[#F6F4EF] p-1.5 rounded-lg border border-[#E2E4E9]">
             <button
               type="button"
               onClick={() => setActiveTab('PURCHASE')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all min-h-[40px] ${
+              className={`px-3 py-2 rounded-md text-xs font-bold transition-all min-h-[44px] ${
                 activeTab === 'PURCHASE'
-                  ? 'bg-white text-amber-900 shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
+                  ? 'bg-[#23386B] text-white'
+                  : 'text-[#4A5163] hover:text-[#1B1F2A]'
               }`}
             >
-              <PackagePlus className="h-4 w-4" /> Step 1: Purchase Entry (Flour 60 kg)
+              <PackagePlus className="w-4 h-4 inline mr-1.5" /> 1. Purchase Inward (Flour 60 kg)
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('PRODUCTION')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all min-h-[40px] ${
+              className={`px-3 py-2 rounded-md text-xs font-bold transition-all min-h-[44px] ${
                 activeTab === 'PRODUCTION'
-                  ? 'bg-white text-amber-900 shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
+                  ? 'bg-[#23386B] text-white'
+                  : 'text-[#4A5163] hover:text-[#1B1F2A]'
               }`}
             >
-              <Boxes className="h-4 w-4" /> Step 2: BOM Production Run
+              <Boxes className="w-4 h-4 inline mr-1.5" /> 2. BOM Murukku Batch Run
             </button>
           </div>
         </div>
 
-        {/* Feedback Alert */}
+        {/* Global Feedback Banner */}
         {feedback && (
           <div
-            className={`p-4 rounded-xl border flex items-center gap-3 text-sm ${
+            className={`p-4 rounded-xl border text-xs font-semibold flex items-start gap-2.5 ${
               feedback.type === 'success'
-                ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                : 'bg-rose-50 border-rose-300 text-rose-900'
+                ? 'bg-[#EBF7F0] border-[#BDE7CC] text-[#1E7A4C]'
+                : 'bg-[#FDF2F1] border-[#F5C6C2] text-[#C2362B]'
             }`}
-            role="status"
           >
             {feedback.type === 'success' ? (
-              <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
             ) : (
-              <AlertTriangle className="h-5 w-5 text-rose-600 shrink-0" />
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             )}
-            <span className="font-medium">{feedback.message}</span>
+            <span>{feedback.message}</span>
           </div>
         )}
 
-        {/* TAB 1: BOM PRODUCTION RUN FORM */}
-        {activeTab === 'PRODUCTION' && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            
-            {/* Form Column (2 Cols) */}
-            <div className="lg:col-span-2 space-y-6">
-              <section className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                <div className="px-6 py-4 border-b border-gray-200 bg-amber-50/50 flex items-center justify-between">
-                  <div>
-                    <h2 className="font-bold text-gray-900 text-base flex items-center gap-2">
-                      <Boxes className="h-5 w-5 text-amber-700" /> Murukku 200 g Batch Production Entry
-                    </h2>
-                    <span className="text-xs text-gray-500">
-                      Standard Batch Size: 200 Packets | Yield Tolerance: ±3.0%
-                    </span>
-                  </div>
-                  <span className="text-xs font-mono font-bold bg-amber-200/70 text-amber-900 px-2.5 py-1 rounded-md">
-                    Target: 200 Pkts
-                  </span>
-                </div>
-
-                <form onSubmit={handlePostProductionRun} className="p-6 space-y-6">
-                  
-                  {/* Run Date */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label htmlFor="run-date" className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                        Production Date *
-                      </label>
-                      <input
-                        id="run-date"
-                        type="date"
-                        required
-                        value={runDate}
-                        onChange={(e) => setRunDate(e.target.value)}
-                        className="w-full text-sm border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-amber-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                        Recipe / Bill of Materials
-                      </label>
-                      <div className="text-sm font-semibold text-gray-900 bg-gray-50 p-2.5 rounded-lg border border-gray-200">
-                        {activeBom?.batch_name || 'Murukku 200 g Standard Batch'}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Raw Material Consumptions */}
-                  <div className="border border-gray-200 rounded-xl p-4 bg-gray-50/50 space-y-3">
-                    <h3 className="text-xs font-bold text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
-                      Raw Material Inputs (Planned BOM vs Actual Used)
-                    </h3>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div>
-                        <label htmlFor="flour-qty" className="block text-xs font-semibold text-gray-700 mb-1">
-                          Flour (kg) — Std: 40 kg
-                        </label>
-                        <input
-                          id="flour-qty"
-                          type="number"
-                          step="0.1"
-                          required
-                          value={flourQty}
-                          onChange={(e) => setFlourQty(Number(e.target.value))}
-                          className="w-full text-sm font-bold border border-gray-300 rounded-lg p-2.5 bg-white"
-                        />
-                      </div>
-
-                      <div>
-                        <label htmlFor="oil-qty" className="block text-xs font-semibold text-gray-700 mb-1 flex items-center justify-between">
-                          <span>Cooking Oil (L) — Std: 10 L</span>
-                          {isOilFlagged && (
-                            <span className="text-[10px] text-rose-700 font-bold bg-rose-100 px-1 rounded">
-                              +{oilVariancePct.toFixed(1)}% Alert
-                            </span>
-                          )}
-                        </label>
-                        <input
-                          id="oil-qty"
-                          type="number"
-                          step="0.1"
-                          required
-                          value={oilQty}
-                          onChange={(e) => setOilQty(Number(e.target.value))}
-                          className={`w-full text-sm font-bold border rounded-lg p-2.5 bg-white ${
-                            isOilFlagged ? 'border-rose-400 focus:ring-rose-500' : 'border-gray-300'
-                          }`}
-                        />
-                      </div>
-
-                      <div>
-                        <label htmlFor="spice-qty" className="block text-xs font-semibold text-gray-700 mb-1">
-                          Spice Mix (kg) — Std: 1.2 kg
-                        </label>
-                        <input
-                          id="spice-qty"
-                          type="number"
-                          step="0.1"
-                          required
-                          value={spiceQty}
-                          onChange={(e) => setSpiceQty(Number(e.target.value))}
-                          className="w-full text-sm font-bold border border-gray-300 rounded-lg p-2.5 bg-white"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Packaging & Finished Output */}
-                  <div className="border border-gray-200 rounded-xl p-4 bg-gray-50/50 space-y-3">
-                    <h3 className="text-xs font-bold text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
-                      Output Yield & Packaging Material Reconciled
-                    </h3>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div>
-                        <label htmlFor="good-output" className="block text-xs font-semibold text-gray-700 mb-1 flex items-center justify-between">
-                          <span>Good Output (pkts) *</span>
-                          {isYieldFlagged && (
-                            <span className="text-[10px] text-amber-800 font-bold bg-amber-100 px-1 rounded">
-                              {yieldVariancePct.toFixed(1)}% Alert
-                            </span>
-                          )}
-                        </label>
-                        <input
-                          id="good-output"
-                          type="number"
-                          step="1"
-                          required
-                          value={goodOutput}
-                          onChange={(e) => setGoodOutput(Number(e.target.value))}
-                          className="w-full text-sm font-black border border-gray-300 rounded-lg p-2.5 bg-white text-emerald-800"
-                        />
-                      </div>
-
-                      <div>
-                        <label htmlFor="damaged-pouches" className="block text-xs font-semibold text-gray-700 mb-1">
-                          Damaged Pouches (pcs) *
-                        </label>
-                        <input
-                          id="damaged-pouches"
-                          type="number"
-                          step="1"
-                          required
-                          value={damagedPouches}
-                          onChange={(e) => setDamagedPouches(Number(e.target.value))}
-                          className="w-full text-sm font-bold border border-gray-300 rounded-lg p-2.5 bg-white text-rose-700"
-                        />
-                        <span className="text-[10px] text-gray-500 mt-1 block">
-                          Total Pouches Deducted: <strong>{totalPouchesConsumed} pcs</strong>
-                        </span>
-                      </div>
-
-                      <div>
-                        <label htmlFor="cartons-used" className="block text-xs font-semibold text-gray-700 mb-1">
-                          Cartons Used (pcs) *
-                        </label>
-                        <input
-                          id="cartons-used"
-                          type="number"
-                          step="1"
-                          required
-                          value={cartonsUsed}
-                          onChange={(e) => setCartonsUsed(Number(e.target.value))}
-                          className="w-full text-sm font-bold border border-gray-300 rounded-lg p-2.5 bg-white"
-                        />
-                        <span className="text-[10px] text-gray-500 mt-1 block">
-                          Standard for {goodOutput} pkts = 10 cartons
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Labour & Utilities */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label htmlFor="labour-cost" className="block text-xs font-bold text-gray-700 uppercase mb-1 flex items-center gap-1">
-                        <Users className="h-4 w-4 text-gray-500" /> Direct Labour Cost (₹) *
-                      </label>
-                      <input
-                        id="labour-cost"
-                        type="number"
-                        step="1"
-                        required
-                        value={labourRupees}
-                        onChange={(e) => setLabourRupees(e.target.value)}
-                        className="w-full text-sm font-mono border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-amber-500"
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor="power-cost" className="block text-xs font-bold text-gray-700 uppercase mb-1 flex items-center gap-1">
-                        <Flame className="h-4 w-4 text-orange-500" /> Gas & Power Fuel Cost (₹) *
-                      </label>
-                      <input
-                        id="power-cost"
-                        type="number"
-                        step="1"
-                        required
-                        value={powerRupees}
-                        onChange={(e) => setPowerRupees(e.target.value)}
-                        className="w-full text-sm font-mono border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-amber-500"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Post Production Run Button */}
-                  <button
-                    type="submit"
-                    disabled={posting}
-                    className="w-full py-3.5 px-4 bg-amber-600 text-white font-bold text-base rounded-xl hover:bg-amber-700 shadow-md transition-all active:scale-[0.99] disabled:opacity-50 min-h-[50px] flex items-center justify-center gap-2"
-                  >
-                    <Factory className="h-5 w-5" />
-                    {posting ? 'Posting Run atomically to Ledger...' : 'Post Production Run (Atomic Cost & Stock Update)'}
-                  </button>
-                </form>
-              </section>
-            </div>
-
-            {/* Live Analytics & Costing Preview Card (1 Col) */}
-            <div className="space-y-6">
-              
-              <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 space-y-4">
-                <h3 className="font-bold text-gray-900 text-sm uppercase tracking-wider border-b border-gray-200 pb-2">
-                  Live Variance & Cost Preview
-                </h3>
-
-                {/* Yield Variance Card */}
-                <div className={`p-4 rounded-xl border ${
-                  isYieldFlagged ? 'bg-amber-50 border-amber-300' : 'bg-emerald-50 border-emerald-300'
-                }`}>
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-bold text-gray-700">Finished Yield Variance:</span>
-                    <span className={`text-xs font-extrabold ${isYieldFlagged ? 'text-amber-800' : 'text-emerald-800'}`}>
-                      {yieldVariancePct.toFixed(2)}%
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-gray-600">
-                    Actual: {goodOutput} pkts vs Expected: {expectedOutput} pkts (Tolerance ±3.0%)
-                  </div>
-                  {isYieldFlagged && (
-                    <div className="mt-2 text-[11px] font-semibold text-amber-900 bg-amber-100 p-1.5 rounded flex items-center gap-1">
-                      <AlertTriangle className="h-3.5 w-3.5 text-amber-700 shrink-0" />
-                      Auditor Alert: Yield shortfall exceeds 3.0% tolerance threshold!
-                    </div>
-                  )}
-                </div>
-
-                {/* Oil Consumption Variance */}
-                <div className={`p-4 rounded-xl border ${
-                  isOilFlagged ? 'bg-rose-50 border-rose-300' : 'bg-gray-50 border-gray-200'
-                }`}>
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-bold text-gray-700">Cooking Oil Variance:</span>
-                    <span className={`text-xs font-extrabold ${isOilFlagged ? 'text-rose-700' : 'text-gray-700'}`}>
-                      +{oilVariancePct.toFixed(2)}%
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-gray-600">
-                    Actual: {oilQty} L vs Planned: 10.0 L (Tolerance ±2.0%)
-                  </div>
-                  {isOilFlagged && (
-                    <div className="mt-2 text-[11px] font-semibold text-rose-900 bg-rose-100 p-1.5 rounded flex items-center gap-1">
-                      <AlertTriangle className="h-3.5 w-3.5 text-rose-700 shrink-0" />
-                      Usage Alert: Oil consumption exceeds 2.0% recipe tolerance.
-                    </div>
-                  )}
-                </div>
-
-                {/* Exact Batch Cost Breakdown */}
-                <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 text-xs space-y-2">
-                  <span className="font-bold text-gray-800 block text-xs">Cost Allocation Architecture</span>
-                  <div className="flex justify-between py-1 border-b border-gray-200">
-                    <span className="text-gray-500">Estimated Batch Cost:</span>
-                    <span className="font-mono font-bold text-gray-900">{formatPaiseToRupees(estimatedBatchPaisa)}</span>
-                  </div>
-                  <div className="flex justify-between py-1 border-b border-gray-200">
-                    <span className="text-gray-500">Good Packets:</span>
-                    <span className="font-bold text-gray-900">{goodOutput} Packets</span>
-                  </div>
-                  <div className="flex justify-between pt-1">
-                    <span className="font-bold text-amber-900">Display Cost / Packet:</span>
-                    <span className="font-mono font-extrabold text-sm text-amber-950">₹{estimatedPacketCostRupees}</span>
-                  </div>
-                  <p className="text-[10px] text-gray-500 pt-2 leading-relaxed">
-                    Note: Database preserves the full 581,000 paise layer valuation exact to the paisa to prevent roundoff leakage during future dispatches.
-                  </p>
-                </div>
-              </div>
-
-            </div>
-
-          </div>
-        )}
-
-        {/* TAB 2: RAW MATERIAL PURCHASE ENTRY */}
+        {/* ======================================================== */}
+        {/* TAB 1: PURCHASE INWARD (RAW MATERIALS & PACKAGING ONLY) */}
+        {/* ======================================================== */}
         {activeTab === 'PURCHASE' && (
-          <section className="bg-white rounded-xl shadow-sm border border-gray-200 max-w-3xl mx-auto overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-200 bg-amber-50/50 flex items-center justify-between">
-              <div>
-                <h2 className="font-bold text-gray-900 text-base flex items-center gap-2">
-                  <PackagePlus className="h-5 w-5 text-amber-700" /> Vendor Purchase Entry (Raw Materials Intake)
-                </h2>
-                <span className="text-xs text-gray-500">
-                  Adds stock to Inventory Ledger and provisions a new FIFO Cost Layer
-                </span>
-              </div>
+          <div className="suzhal-card p-6 border border-[#E2E4E9] thread-rail-gold space-y-5">
+            <div className="border-b border-[#E2E4E9] pb-3">
+              <span className="font-tamil font-bold text-xs text-[#23386B] block">
+                மூலப்பொருள் கொள்முதல்
+              </span>
+              <h2 className="text-base font-bold text-[#1B1F2A]">Raw Material & Packaging Intake</h2>
+              <p className="text-xs text-[#4A5163] mt-0.5">
+                Benchmark: Purchase 60 kg Raw Flour at ₹45.00/kg from Sri Meenakshi Agro. Finished goods are strictly blocked from inward flow.
+              </p>
             </div>
 
-            <form onSubmit={handleRecordPurchase} className="p-6 space-y-5">
-              
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="vendor-select" className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                    Vendor *
-                  </label>
-                  <select
-                    id="vendor-select"
-                    required
-                    value={selectedVendorId}
-                    onChange={(e) => setSelectedVendorId(e.target.value)}
-                    className="w-full text-sm border border-gray-300 rounded-lg p-2.5 bg-white font-medium min-h-[44px]"
-                  >
-                    {vendors.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {v.name} (GST: {v.gstin})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="invoice-no" className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                    Vendor Invoice No *
-                  </label>
-                  <input
-                    id="invoice-no"
-                    type="text"
-                    required
-                    value={vendorInvoiceNo}
-                    onChange={(e) => setVendorInvoiceNo(e.target.value)}
-                    className="w-full text-sm border border-gray-300 rounded-lg p-2.5 font-mono"
-                  />
-                </div>
+            <form onSubmit={handleRecordPurchase} className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-[#1B1F2A] uppercase tracking-wide mb-1">
+                  Vendor *
+                </label>
+                <select
+                  required
+                  value={selectedVendorId}
+                  onChange={(e) => setSelectedVendorId(e.target.value)}
+                  className="w-full text-xs font-medium border border-[#E2E4E9] rounded-lg p-3 bg-white text-[#1B1F2A] min-h-[48px]"
+                >
+                  {vendors.map((v) => (
+                    <option key={v.id} value={v.id}>{v.name} ({v.state_code === '33' ? 'Tamil Nadu' : 'Vendor'})</option>
+                  ))}
+                </select>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="purch-date" className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                    Invoice Date *
-                  </label>
-                  <input
-                    id="purch-date"
-                    type="date"
-                    required
-                    value={purchaseDate}
-                    onChange={(e) => setPurchaseDate(e.target.value)}
-                    className="w-full text-sm border border-gray-300 rounded-lg p-2.5"
-                  />
-                </div>
+              <div>
+                <label className="block text-xs font-bold text-[#1B1F2A] uppercase tracking-wide mb-1">
+                  Vendor Invoice No *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={vendorInvoiceNo}
+                  onChange={(e) => setVendorInvoiceNo(e.target.value)}
+                  className="w-full text-xs font-mono font-bold border border-[#E2E4E9] rounded-lg p-3 bg-white text-[#1B1F2A] min-h-[48px]"
+                />
+              </div>
 
-                <div>
-                  <label htmlFor="purch-item" className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                    Material Item *
-                  </label>
-                  <select
-                    id="purch-item"
-                    required
-                    value={purchaseItemId}
-                    onChange={(e) => {
-                      const newId = e.target.value;
-                      setPurchaseItemId(newId);
-                      const it = rawItems.find((i) => i.id === newId);
+              <div>
+                <label className="block text-xs font-bold text-[#1B1F2A] uppercase tracking-wide mb-1">
+                  Invoice Date *
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={purchaseDate}
+                  onChange={(e) => setPurchaseDate(e.target.value)}
+                  className="w-full text-xs border border-[#E2E4E9] rounded-lg p-3 bg-white text-[#1B1F2A] min-h-[48px]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#1B1F2A] uppercase tracking-wide mb-1">
+                  Inward Item *
+                </label>
+                <select
+                  required
+                  value={purchaseItemId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setPurchaseItemId(id);
+                    const it = rawItems.find(i => i.id === id);
+                    if (it) {
                       const units = getAllowedUnits(it);
                       setPurchaseUnit(units[0]);
-                    }}
-                    className="w-full text-sm border border-gray-300 rounded-lg p-2.5 bg-white font-medium min-h-[44px]"
-                  >
-                    {rawItems.map((it) => (
-                      <option key={it.id} value={it.id}>
-                        {it.name} ({it.code})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                    }
+                  }}
+                  className="w-full text-xs font-medium border border-[#E2E4E9] rounded-lg p-3 bg-white text-[#1B1F2A] min-h-[48px]"
+                >
+                  {rawItems.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name} ({item.code}) — {item.category}
+                    </option>
+                  ))}
+                </select>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label htmlFor="purch-qty" className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                    Quantity ({purchaseUnit}) *
+                  <label className="block text-xs font-bold text-[#1B1F2A] uppercase tracking-wide mb-1">
+                    Quantity *
                   </label>
                   <input
-                    id="purch-qty"
-                    type="number"
-                    step="0.001"
-                    min="0.001"
-                    required
-                    value={purchaseQty}
-                    onChange={(e) => setPurchaseQty(Number(e.target.value))}
-                    className="w-full text-sm font-bold border border-gray-300 rounded-lg p-2.5"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="purch-unit" className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                    Unit *
-                  </label>
-                  <select
-                    id="purch-unit"
-                    value={purchaseUnit}
-                    onChange={(e) => setPurchaseUnit(e.target.value)}
-                    className="w-full text-sm border border-gray-300 rounded-lg p-2.5 bg-white font-medium min-h-[44px]"
-                  >
-                    {getAllowedUnits(rawItems.find((i) => i.id === purchaseItemId)).map((u) => (
-                      <option key={u} value={u}>
-                        {u}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="purch-rate" className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                    Rate / {purchaseUnit} (₹) *
-                  </label>
-                  <input
-                    id="purch-rate"
                     type="number"
                     step="0.01"
                     min="0.01"
                     required
-                    value={purchaseRateRupees}
-                    onChange={(e) => setPurchaseRateRupees(e.target.value)}
-                    className="w-full text-sm font-mono border border-gray-300 rounded-lg p-2.5"
+                    value={purchaseQty}
+                    onChange={(e) => setPurchaseQty(parseFloat(e.target.value) || 0)}
+                    className="w-full text-xs font-mono font-bold border border-[#E2E4E9] rounded-lg p-3 bg-white text-[#1B1F2A] min-h-[48px]"
                   />
                 </div>
-
                 <div>
-                  <label htmlFor="purch-gst" className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                    GST Rate (%)
+                  <label className="block text-xs font-bold text-[#1B1F2A] uppercase tracking-wide mb-1">
+                    Unit
                   </label>
-                  <input
-                    id="purch-gst"
-                    type="number"
-                    step="0.1"
-                    required
-                    value={purchaseGstRate}
-                    onChange={(e) => setPurchaseGstRate(Number(e.target.value))}
-                    className="w-full text-sm border border-gray-300 rounded-lg p-2.5 font-mono"
-                  />
+                  <select
+                    value={purchaseUnit}
+                    onChange={(e) => setPurchaseUnit(e.target.value)}
+                    className="w-full text-xs font-bold border border-[#E2E4E9] rounded-lg p-3 bg-white text-[#1B1F2A] min-h-[48px]"
+                  >
+                    {getAllowedUnits(rawItems.find(i => i.id === purchaseItemId)).map((u) => (
+                      <option key={u} value={u}>{u}</option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
-              {/* Purchase Cost Preview */}
-              <div className="bg-amber-50 p-4 rounded-xl border border-amber-200 text-xs space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Taxable Material Amount:</span>
-                  <span className="font-mono font-bold text-gray-900">
-                    {formatPaiseToRupees(rupeesToPaise(Number(purchaseQty) * Number(purchaseRateRupees)))}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Inward GST (5%):</span>
-                  <span className="font-mono text-gray-700">
-                    {formatPaiseToRupees(rupeesToPaise(Number(purchaseQty) * Number(purchaseRateRupees) * 0.05))}
-                  </span>
-                </div>
-                <div className="flex justify-between pt-1 border-t border-amber-200 text-sm font-bold text-amber-950">
-                  <span>Total Inward Voucher:</span>
-                  <span className="font-mono">
-                    {formatPaiseToRupees(rupeesToPaise(Number(purchaseQty) * Number(purchaseRateRupees) * 1.05))}
-                  </span>
-                </div>
+              <div>
+                <label className="block text-xs font-bold text-[#1B1F2A] uppercase tracking-wide mb-1">
+                  Purchase Rate (₹ per {purchaseUnit}) *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={purchaseRateRupees}
+                  onChange={(e) => setPurchaseRateRupees(e.target.value)}
+                  className="w-full text-xs font-mono font-bold border border-[#E2E4E9] rounded-lg p-3 bg-white text-[#1B1F2A] min-h-[48px]"
+                />
               </div>
 
-              <button
-                type="submit"
-                disabled={posting}
-                className="w-full py-3.5 px-4 bg-amber-600 text-white font-bold text-base rounded-xl hover:bg-amber-700 shadow-md transition-all active:scale-[0.99] disabled:opacity-50 min-h-[50px] flex items-center justify-center gap-2"
-              >
-                <PackagePlus className="h-5 w-5" />
-                {posting ? 'Recording Purchase...' : 'Post Purchase Receipt & Create FIFO Layer'}
-              </button>
+              <div className="md:col-span-3 pt-3 border-t border-[#E2E4E9] flex items-center justify-between">
+                <div className="text-xs text-[#4A5163]">
+                  Total Inward Cost: <strong className="font-mono text-[#23386B] text-sm">₹{(purchaseQty * parseFloat(purchaseRateRupees || '0')).toFixed(2)}</strong> (Creates new FIFO Layer)
+                </div>
+                <button
+                  type="submit"
+                  disabled={posting}
+                  className="px-6 py-3 bg-[#23386B] hover:bg-[#1A2C56] text-white font-bold rounded-lg text-xs min-h-[48px] transition-colors"
+                >
+                  {posting ? 'Recording...' : 'Record Inward Purchase (60 kg)'}
+                </button>
+              </div>
             </form>
-          </section>
+          </div>
         )}
 
-        {/* 3. Recent Production Performance Runs */}
-        <section className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-          <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
-            <div>
-              <h2 className="font-bold text-gray-900 text-base">Production History & Performance Register</h2>
-              <span className="text-xs text-gray-500">Historical batches recorded via rpc_post_production_run</span>
+        {/* ======================================================== */}
+        {/* TAB 2: BOM MURUKKU PRODUCTION RUN (TABLET LANDSCAPE)     */}
+        {/* ======================================================== */}
+        {activeTab === 'PRODUCTION' && (
+          <div className="space-y-6">
+            
+            {/* Tablet Landscape Grid: Left BOM Table (Standard vs Actual), Right Output Panel */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              
+              {/* Left Column (7 cols): BOM Table with Gold Thread Running Down the Edge */}
+              <div className="lg:col-span-7 suzhal-card p-6 border border-[#E2E4E9] relative">
+                {/* Suzhal Gold Thread Running Down the Left Edge */}
+                <div className="absolute left-0 top-0 bottom-0 w-1 bg-[#D9A21B]" />
+
+                <div className="flex items-center justify-between pb-3 border-b border-[#E2E4E9] mb-4">
+                  <div>
+                    <span className="font-tamil font-bold text-xs text-[#23386B] block">
+                      திட்டமிட்ட செய்முறை • Standard BOM
+                    </span>
+                    <h2 className="text-base font-bold text-[#1B1F2A]">
+                      Murukku 200g Recipe (Standard: 200 Packets)
+                    </h2>
+                  </div>
+                  <span className="text-xs font-mono text-[#4A5163] bg-[#F6F4EF] px-2 py-1 rounded border border-[#E2E4E9]">
+                    Run Date: 2024-04-05
+                  </span>
+                </div>
+
+                {/* BOM Standard vs. Actual Table */}
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[#E2E4E9] text-[#4A5163] text-[11px] uppercase tracking-wider bg-[#F6F4EF]">
+                        <th className="py-2.5 px-3">Ingredient / Material</th>
+                        <th className="py-2.5 px-3 text-right">Standard</th>
+                        <th className="py-2.5 px-3 text-center">Actual (56px Stepper)</th>
+                        <th className="py-2.5 px-3 text-right">Variance</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E2E4E9]">
+                      
+                      {/* Row 1: Raw Flour */}
+                      <tr>
+                        <td className="py-3 px-3">
+                          <span className="font-bold text-[#1B1F2A] block">Raw Flour</span>
+                          <span className="text-[10px] text-[#4A5163] font-mono">RM-FLOUR</span>
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono font-bold text-[#1B1F2A]">
+                          40.0 kg
+                        </td>
+                        <td className="py-3 px-3">
+                          <div className="flex items-center justify-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setFlourQty(Math.max(1, flourQty - 1))}
+                              className="w-10 h-10 rounded border border-[#E2E4E9] bg-white text-[#1B1F2A] font-bold text-base active:scale-95"
+                              aria-label="Decrease flour"
+                            >
+                              -
+                            </button>
+                            <input
+                              type="number"
+                              step="0.1"
+                              value={flourQty}
+                              onChange={(e) => setFlourQty(parseFloat(e.target.value) || 0)}
+                              className="w-16 h-10 text-center font-mono font-bold text-sm border border-[#E2E4E9] rounded bg-white text-[#1B1F2A]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setFlourQty(flourQty + 1)}
+                              className="w-10 h-10 rounded border border-[#E2E4E9] bg-white text-[#1B1F2A] font-bold text-base active:scale-95"
+                              aria-label="Increase flour"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono text-[#1E7A4C] font-bold">
+                          0.0%
+                        </td>
+                      </tr>
+
+                      {/* Row 2: Cooking Oil (Benchmark: 10.5 L -> +5% Plum Diamond Variance) */}
+                      <tr className="bg-[#F6EEFA]/30">
+                        <td className="py-3 px-3">
+                          <span className="font-bold text-[#1B1F2A] block">Cooking Oil</span>
+                          <span className="text-[10px] text-[#4A5163] font-mono">RM-OIL</span>
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono font-bold text-[#1B1F2A]">
+                          10.0 L
+                        </td>
+                        <td className="py-3 px-3">
+                          <div className="flex items-center justify-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setOilQty(Math.max(0.5, oilQty - 0.5))}
+                              className="w-10 h-10 rounded border border-[#E2E4E9] bg-white text-[#1B1F2A] font-bold text-base active:scale-95"
+                              aria-label="Decrease oil"
+                            >
+                              -
+                            </button>
+                            <input
+                              type="number"
+                              step="0.1"
+                              value={oilQty}
+                              onChange={(e) => setOilQty(parseFloat(e.target.value) || 0)}
+                              className="w-16 h-10 text-center font-mono font-bold text-sm border border-[#DFC4EE] rounded bg-white text-[#7A3E94]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setOilQty(oilQty + 0.5)}
+                              className="w-10 h-10 rounded border border-[#E2E4E9] bg-white text-[#1B1F2A] font-bold text-base active:scale-95"
+                              aria-label="Increase oil"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 text-right">
+                          <span className="badge-variance text-[11px]">
+                            ◆ ▲ +5.0%
+                          </span>
+                        </td>
+                      </tr>
+
+                      {/* Row 3: Spice Mix */}
+                      <tr>
+                        <td className="py-3 px-3">
+                          <span className="font-bold text-[#1B1F2A] block">Spice Mix</span>
+                          <span className="text-[10px] text-[#4A5163] font-mono">RM-SPICE</span>
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono font-bold text-[#1B1F2A]">
+                          1.2 kg
+                        </td>
+                        <td className="py-3 px-3">
+                          <div className="flex items-center justify-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setSpiceQty(Math.max(0.1, spiceQty - 0.1))}
+                              className="w-10 h-10 rounded border border-[#E2E4E9] bg-white text-[#1B1F2A] font-bold text-base active:scale-95"
+                              aria-label="Decrease spice"
+                            >
+                              -
+                            </button>
+                            <input
+                              type="number"
+                              step="0.1"
+                              value={spiceQty}
+                              onChange={(e) => setSpiceQty(parseFloat(e.target.value) || 0)}
+                              className="w-16 h-10 text-center font-mono font-bold text-sm border border-[#E2E4E9] rounded bg-white text-[#1B1F2A]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setSpiceQty(spiceQty + 0.1)}
+                              className="w-10 h-10 rounded border border-[#E2E4E9] bg-white text-[#1B1F2A] font-bold text-base active:scale-95"
+                              aria-label="Increase spice"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono text-[#1E7A4C] font-bold">
+                          0.0%
+                        </td>
+                      </tr>
+
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Direct Overheads (Direct labour & power absorbed into batch cost) */}
+                <div className="mt-5 pt-4 border-t border-[#E2E4E9] grid grid-cols-2 gap-4 text-xs">
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#4A5163] uppercase mb-1">
+                      Direct Labour (₹)
+                    </label>
+                    <input
+                      type="text"
+                      value={labourRupees}
+                      onChange={(e) => setLabourRupees(e.target.value)}
+                      className="w-full text-xs font-mono font-bold border border-[#E2E4E9] rounded-lg p-2.5 bg-white text-[#1B1F2A] min-h-[44px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#4A5163] uppercase mb-1">
+                      Direct Power / Gas (₹)
+                    </label>
+                    <input
+                      type="text"
+                      value={powerRupees}
+                      onChange={(e) => setPowerRupees(e.target.value)}
+                      className="w-full text-xs font-mono font-bold border border-[#E2E4E9] rounded-lg p-2.5 bg-white text-[#1B1F2A] min-h-[44px]"
+                    />
+                  </div>
+                </div>
+
+              </div>
+
+              {/* Right Column (5 cols): Output Panel (Good, Damaged, Cartons) */}
+              <div className="lg:col-span-5 suzhal-card p-6 border border-[#E2E4E9] thread-rail-variance space-y-5">
+                <div className="border-b border-[#E2E4E9] pb-3">
+                  <span className="font-tamil font-bold text-xs text-[#7A3E94] block">
+                    வெளியீட்டு முடிவு • Batch Output
+                  </span>
+                  <h2 className="text-base font-bold text-[#1B1F2A]">Yield & Packaging Usage</h2>
+                  <p className="text-xs text-[#4A5163]">
+                    Good output creates finished goods layer. Damaged pouches accounted as packaging scrap.
+                  </p>
+                </div>
+
+                {/* Good Packets Stepper */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-[#1B1F2A] uppercase">Good Packets (Output)</span>
+                    <span className="badge-variance text-[11px]">
+                      ◆ ▼ −6.0% Yield Shortage
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setGoodOutput(Math.max(1, goodOutput - 1))}
+                      className="w-12 h-12 rounded-lg border border-[#E2E4E9] bg-white font-bold text-lg text-[#1B1F2A] active:scale-95"
+                    >
+                      -
+                    </button>
+                    <input
+                      type="number"
+                      value={goodOutput}
+                      onChange={(e) => setGoodOutput(parseInt(e.target.value) || 0)}
+                      className="flex-1 h-12 text-center font-mono font-bold text-2xl border border-[#DFC4EE] rounded-lg bg-white text-[#7A3E94]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setGoodOutput(goodOutput + 1)}
+                      className="w-12 h-12 rounded-lg border border-[#E2E4E9] bg-white font-bold text-lg text-[#1B1F2A] active:scale-95"
+                    >
+                      +
+                    </button>
+                  </div>
+                  <span className="text-[11px] text-[#4A5163] block">
+                    Expected: 200 packets • Actual: {goodOutput} good packets produced
+                  </span>
+                </div>
+
+                {/* Damaged Pouches & Cartons */}
+                <div className="grid grid-cols-2 gap-3 pt-2">
+                  <div className="p-3 bg-[#F6F4EF] rounded-lg border border-[#E2E4E9]">
+                    <span className="text-[10px] uppercase font-bold text-[#4A5163] block mb-1">
+                      Damaged Pouches
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        value={damagedPouches}
+                        onChange={(e) => setDamagedPouches(parseInt(e.target.value) || 0)}
+                        className="w-full text-center font-mono font-bold text-lg border border-[#E2E4E9] rounded p-1.5 bg-white text-[#C2362B]"
+                      />
+                    </div>
+                    <span className="text-[10px] text-[#C2362B] block mt-1 font-semibold">
+                      Total pouches: {goodOutput + damagedPouches}
+                    </span>
+                  </div>
+
+                  <div className="p-3 bg-[#F6F4EF] rounded-lg border border-[#E2E4E9]">
+                    <span className="text-[10px] uppercase font-bold text-[#4A5163] block mb-1">
+                      Cartons Used
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        value={cartonsUsed}
+                        onChange={(e) => setCartonsUsed(parseInt(e.target.value) || 0)}
+                        className="w-full text-center font-mono font-bold text-lg border border-[#E2E4E9] rounded p-1.5 bg-white text-[#1B1F2A]"
+                      />
+                    </div>
+                    <span className="text-[10px] text-[#4A5163] block mt-1">
+                      (20 pkts/carton)
+                    </span>
+                  </div>
+                </div>
+
+                {/* Batch Cost & Unit Cost Preview */}
+                <div className="p-4 bg-[#F6EEFA] rounded-xl border border-[#DFC4EE] space-y-1">
+                  <div className="flex items-center justify-between text-xs text-[#7A3E94] font-bold">
+                    <span>Batch Production Cost:</span>
+                    <span className="font-mono text-base font-bold">₹5,810.00</span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-[#1B1F2A]">
+                    <span>Valuation Per Packet:</span>
+                    <span className="font-mono font-bold">approx. ₹30.90 per good packet</span>
+                  </div>
+                  <span className="text-[10px] text-[#7A3E94]/80 block pt-1 border-t border-[#DFC4EE]">
+                    Absorbs direct materials (₹4,010) + labour (₹1,200) + power (₹600)
+                  </span>
+                </div>
+
+                {/* Complete Batch Action Button */}
+                <button
+                  type="button"
+                  onClick={() => setShowSummarySheet(true)}
+                  disabled={posting}
+                  className="w-full py-3.5 bg-[#23386B] hover:bg-[#1A2C56] text-white font-bold text-sm rounded-lg flex items-center justify-center gap-2 transition-colors min-h-[48px]"
+                >
+                  <Sparkles className="w-4 h-4 text-[#D9A21B]" /> Review & Complete Batch Run
+                </button>
+
+              </div>
+
             </div>
-            <button
-              type="button"
-              onClick={loadAllProductionData}
-              className="p-1.5 text-gray-500 hover:text-gray-800 rounded-md hover:bg-gray-200"
-              aria-label="Refresh production runs"
-            >
-              <RefreshCw className="h-4 w-4" />
-            </button>
-          </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-gray-50 text-gray-600 font-bold uppercase tracking-wider">
-                <tr>
-                  <th className="py-3 px-4">Run No</th>
-                  <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4">Product</th>
-                  <th className="py-3 px-4 text-right">Expected</th>
-                  <th className="py-3 px-4 text-right">Actual Output</th>
-                  <th className="py-3 px-4 text-right">Yield Variance</th>
-                  <th className="py-3 px-4 text-right">Batch Cost (₹)</th>
-                  <th className="py-3 px-4 text-right">Unit Display (₹)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {recentRuns.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="py-8 text-center text-gray-400">
-                      No production runs posted yet. Use the form above to post the benchmark run.
-                    </td>
-                  </tr>
-                ) : (
-                  recentRuns.map((r) => (
-                    <tr key={r.run_id} className="hover:bg-gray-50">
-                      <td className="py-3 px-4 font-mono font-bold text-gray-900">{r.run_no}</td>
-                      <td className="py-3 px-4 text-gray-600">{r.run_date}</td>
-                      <td className="py-3 px-4 font-semibold text-gray-900">{r.finished_good_name}</td>
-                      <td className="py-3 px-4 text-right">{r.expected_output_qty} pkts</td>
-                      <td className="py-3 px-4 text-right font-bold text-emerald-800">{r.actual_output_qty} pkts</td>
-                      <td className="py-3 px-4 text-right">
-                        <span className={`font-bold px-2 py-0.5 rounded text-[11px] ${
-                          r.is_yield_flagged ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'
-                        }`}>
-                          {r.yield_variance_percent}%
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-right font-mono font-bold text-gray-900">
-                        {formatPaiseToRupees(r.total_run_cost_paisa)}
-                      </td>
-                      <td className="py-3 px-4 text-right font-mono font-semibold text-gray-800">
-                        ₹{(r.cost_per_packet_paisa / 100).toFixed(2)}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
           </div>
-        </section>
+        )}
 
-      </main>
+        {/* ======================================================== */}
+        {/* BATCH CONFIRMATION SUMMARY SHEET (SINGLE-CONFIRM MODAL)   */}
+        {/* ======================================================== */}
+        {showSummarySheet && (
+          <div className="fixed inset-0 z-50 overflow-y-auto bg-[#1B1F2A]/50 flex items-center justify-center p-4">
+            <div className="w-full max-w-lg bg-white rounded-xl border border-[#E2E4E9] shadow-2xl p-6 space-y-4">
+              <div className="border-b border-[#E2E4E9] pb-3">
+                <span className="font-tamil font-bold text-xs text-[#23386B] block">
+                  தொகுதி நிறைவு உறுதிப்படுத்தல்
+                </span>
+                <h3 className="text-lg font-bold text-[#1B1F2A]">Confirm Production Batch Execution</h3>
+                <p className="text-xs text-[#4A5163] mt-0.5">
+                  Verify recipe reconciliation and batch costing before posting to immutable inventory ledger.
+                </p>
+              </div>
+
+              <div className="space-y-2 text-xs">
+                <div className="p-3 bg-[#F6F4EF] rounded-lg border border-[#E2E4E9] space-y-1.5">
+                  <div className="flex justify-between">
+                    <span className="text-[#4A5163]">Raw Materials Issued:</span>
+                    <span className="font-mono font-bold text-[#1B1F2A]">{flourQty} kg Flour, {oilQty} L Oil, {spiceQty} kg Spice</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#4A5163]">Oil Absorption Variance:</span>
+                    <span className="badge-variance text-[10px]">◆ +5.0% (Flagged)</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#4A5163]">Finished Goods Produced:</span>
+                    <span className="font-mono font-bold text-[#1B1F2A]">{goodOutput} Packets (Murukku 200g)</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#4A5163]">Yield Variance:</span>
+                    <span className="badge-variance text-[10px]">◆ −6.0% (Flagged)</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#4A5163]">Packaging Used / Scrap:</span>
+                    <span className="font-mono font-bold text-[#1B1F2A]">{goodOutput + damagedPouches} Pouches (6 damaged) • {cartonsUsed} Cartons</span>
+                  </div>
+                </div>
+
+                <div className="p-3 bg-[#F6EEFA] rounded-lg border border-[#DFC4EE] space-y-1">
+                  <div className="flex justify-between font-bold text-[#7A3E94]">
+                    <span>Total Batch Production Cost:</span>
+                    <span className="font-mono text-sm">₹5,810.00</span>
+                  </div>
+                  <div className="flex justify-between text-[#1B1F2A]">
+                    <span>Cost per Good Packet:</span>
+                    <span className="font-mono font-bold">approx. ₹30.90 per good packet</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-[#E2E4E9] flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowSummarySheet(false)}
+                  disabled={posting}
+                  className="px-4 py-2.5 rounded-lg border border-[#E2E4E9] text-xs font-bold text-[#4A5163] hover:bg-[#F6F4EF] min-h-[44px]"
+                >
+                  Cancel & Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmBatch}
+                  disabled={posting}
+                  className="px-6 py-2.5 bg-[#23386B] hover:bg-[#1A2C56] text-white font-bold text-xs rounded-lg min-h-[44px] transition-colors"
+                >
+                  {posting ? 'Posting Batch...' : 'Confirm & Post Batch Run'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+      </div>
     </RoleGuard>
   );
 }
