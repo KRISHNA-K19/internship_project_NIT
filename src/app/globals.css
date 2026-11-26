@@ -1,8 +1,15 @@
+@import url('https://fonts.googleapis.com/css2?family=Anek+Tamil:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700;800&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
+  --font-anek-tamil: 'Anek Tamil', 'Noto Sans Tamil', 'Latha', 'Vijaya', 'Nirmala UI', system-ui, sans-serif;
+  --font-noto-tamil: 'Noto Sans Tamil', 'Anek Tamil', 'Latha', 'Vijaya', 'Nirmala UI', system-ui, sans-serif;
+  --font-ibm-sans: 'IBM Plex Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-ibm-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
   --suzhal-indigo: #23386B;
   --suzhal-indigo-dark: #1A2C56;
   --suzhal-gold: #D9A21B;
@@ -300,5 +307,342 @@ h1.font-tamil, h2.font-tamil, h3.font-tamil, .heading-tamil {
   }
   #printable-invoice * {
     visibility: visible !important;
+  }
+}
+
+/* ======================================================== */
+/* MURUKKU SNAP CRUNCH INTRO SPLASH ANIMATION                */
+/* ======================================================== */
+.murukku-splash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background-color: #F6F4EF;
+  color: #1B1F2A;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow: hidden;
+  transition: opacity 450ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 450ms;
+}
+
+.murukku-splash-overlay.is-exiting {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.murukku-splash-overlay .skip {
+  position: fixed;
+  top: max(calc(env(safe-area-inset-top, 0px) + 12px), 16px);
+  right: 16px;
+  font-family: inherit;
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #4A5163;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #D9D6CE;
+  border-radius: 999px;
+  padding: 6px 16px;
+  min-height: 36px;
+  cursor: pointer;
+  z-index: 10000;
+  transition: all 150ms ease;
+}
+
+.murukku-splash-overlay .skip:hover {
+  background: #FFFFFF;
+  color: #1B1F2A;
+  border-color: #23386B;
+}
+
+.murukku-splash-overlay.done .skip {
+  display: none;
+}
+
+.murukku-splash-overlay .hero {
+  position: relative;
+  width: min(92vw, 400px);
+  aspect-ratio: 4/3;
+  max-height: 42vh;
+}
+
+.murukku-splash-overlay svg.mur {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.murukku-splash-overlay .half {
+  transform-box: view-box;
+  transform-origin: 200px 130px;
+}
+
+.murukku-splash-overlay .l {
+  animation: splitL 3240ms cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.murukku-splash-overlay .r {
+  animation: splitR 3240ms cubic-bezier(.2, .8, .2, 1) both;
+}
+
+@keyframes splitL {
+  0%, 22% { transform: none; opacity: 1; }
+  30% { transform: translate(-24px, 0) rotate(-12deg); opacity: 1; }
+  39% { transform: translate(-18px, 0) rotate(-9deg); opacity: 1; }
+  77% { transform: translate(-95px, 8px) rotate(-10deg); opacity: .3; }
+  100% { transform: translate(-240px, 14px) rotate(-12deg); opacity: 0; }
+}
+
+@keyframes splitR {
+  0%, 22% { transform: none; opacity: 1; }
+  30% { transform: translate(24px, 0) rotate(12deg); opacity: 1; }
+  39% { transform: translate(18px, 0) rotate(9deg); opacity: 1; }
+  77% { transform: translate(95px, 8px) rotate(10deg); opacity: .3; }
+  100% { transform: translate(240px, 14px) rotate(12deg); opacity: 0; }
+}
+
+.murukku-splash-overlay .mur .rp {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.murukku-splash-overlay .crumb {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: crumb 1170ms cubic-bezier(.4, 0, .8, .6) var(--dl, 1260ms) both;
+}
+
+@keyframes crumb {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+  35% { opacity: 1; transform: translate(calc(var(--dx) * .6), -18px) rotate(calc(var(--r) * .4)); }
+  100% { opacity: 0; transform: translate(var(--dx), 70px) rotate(var(--r)); }
+}
+
+.murukku-splash-overlay .jolt {
+  transform-box: view-box;
+  transform-origin: 200px 130px;
+  animation: jolt 540ms linear 540ms both;
+}
+
+@keyframes jolt {
+  0% { transform: none; }
+  25% { transform: translate(-2.5px, 1px); }
+  50% { transform: translate(2.5px, -1.5px); }
+  75% { transform: translate(-1.5px, .5px); }
+  100% { transform: none; }
+}
+
+.murukku-splash-overlay .crackline {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: crk 792ms linear 306ms both;
+}
+
+@keyframes crk {
+  0% { stroke-dashoffset: 1; opacity: 1; }
+  55% { stroke-dashoffset: 0; opacity: 1; }
+  56%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+.murukku-splash-overlay .burst,
+.murukku-splash-overlay .ring {
+  transform-box: view-box;
+  transform-origin: 200px 130px;
+  opacity: 0;
+}
+
+.murukku-splash-overlay .burst {
+  animation: burst 684ms cubic-bezier(.2, .8, .2, 1) 720ms both;
+}
+
+@keyframes burst {
+  0% { opacity: 1; transform: scale(.45); }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+
+.murukku-splash-overlay .burst line {
+  stroke: #23386B;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+
+.murukku-splash-overlay .ring {
+  fill: none;
+  stroke: #23386B;
+  stroke-width: 3;
+  animation: ring 936ms cubic-bezier(.2, .8, .2, 1) 720ms both;
+}
+
+@keyframes ring {
+  0% { opacity: .9; transform: scale(.3); }
+  100% { opacity: 0; transform: scale(3.4); }
+}
+
+.murukku-splash-overlay .pop {
+  position: absolute;
+  right: 0;
+  top: 2%;
+  z-index: 2;
+  font-family: var(--font-anek-tamil), var(--font-noto-tamil), sans-serif;
+  font-weight: 800;
+  font-size: clamp(20px, 6vw, 27px);
+  line-height: 1.6;
+  color: #1B1F2A;
+  background: #D9A21B;
+  padding: 0 16px;
+  border-radius: 999px;
+  opacity: 0;
+  animation: pop 2340ms cubic-bezier(.2, .8, .2, 1) 774ms both;
+}
+
+@keyframes pop {
+  0% { opacity: 0; transform: scale(.3) rotate(-14deg); }
+  12% { opacity: 1; transform: scale(1.25) rotate(-6deg); }
+  22%, 70% { opacity: 1; transform: scale(1) rotate(-6deg); }
+  100% { opacity: 0; transform: translateY(-8px) rotate(-6deg); }
+}
+
+.murukku-splash-overlay .gshadow {
+  fill: #000;
+  opacity: .14;
+  animation: gs 3240ms both;
+}
+
+@keyframes gs {
+  0%, 22% { opacity: .14; }
+  77% { opacity: 0; }
+  100% { opacity: 0; }
+}
+
+.murukku-splash-overlay.skipped .gshadow {
+  display: none;
+}
+
+.murukku-splash-overlay .mark {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-62%);
+  text-align: center;
+  opacity: 0;
+  animation: rise 1080ms cubic-bezier(.2, .8, .2, 1) 1440ms forwards;
+}
+
+.murukku-splash-overlay .mark h1 {
+  margin: 0;
+  font-family: var(--font-anek-tamil), var(--font-noto-tamil), sans-serif;
+  font-weight: 800;
+  font-size: clamp(46px, 15vw, 64px);
+  line-height: 1.5;
+  color: #23386B;
+}
+
+.murukku-splash-overlay .thread {
+  display: block;
+  margin: -4px auto 0;
+  width: 170px;
+  height: 8px;
+  overflow: visible;
+}
+
+.murukku-splash-overlay .thread path {
+  stroke: #D9A21B;
+  stroke-width: 3;
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 180;
+  stroke-dashoffset: 180;
+  animation: draw 900ms cubic-bezier(.2, .8, .2, 1) 1800ms forwards;
+}
+
+@keyframes draw {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(calc(-62% + 12px)); }
+  to { opacity: 1; transform: translateY(-62%); }
+}
+
+.murukku-splash-overlay .tag {
+  max-width: 440px;
+  margin: 16px auto 0;
+  text-align: center;
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 1.8;
+  color: #1B1F2A;
+  opacity: 0;
+  animation: fade 900ms ease-out 2520ms forwards;
+}
+
+.murukku-splash-overlay .tag span {
+  display: inline-block;
+}
+
+@keyframes fade {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Skip / reduced motion */
+.murukku-splash-overlay.skipped .half,
+.murukku-splash-overlay.skipped .crumb,
+.murukku-splash-overlay.skipped .crackline,
+.murukku-splash-overlay.skipped .burst,
+.murukku-splash-overlay.skipped .ring,
+.murukku-splash-overlay.skipped .pop {
+  display: none;
+}
+
+.murukku-splash-overlay.skipped .mark,
+.murukku-splash-overlay.skipped .tag {
+  animation: none;
+  opacity: 1;
+}
+
+.murukku-splash-overlay.skipped .mark {
+  transform: translateY(-62%);
+}
+
+.murukku-splash-overlay.skipped .tag {
+  transform: none;
+}
+
+.murukku-splash-overlay.skipped .thread path {
+  animation: none;
+  stroke-dashoffset: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .murukku-splash-overlay .half,
+  .murukku-splash-overlay .crumb,
+  .murukku-splash-overlay .crackline,
+  .murukku-splash-overlay .burst,
+  .murukku-splash-overlay .ring,
+  .murukku-splash-overlay .pop {
+    display: none;
+  }
+  .murukku-splash-overlay .mark,
+  .murukku-splash-overlay .tag {
+    animation: none !important;
+    opacity: 1;
+    transform: none;
+  }
+  .murukku-splash-overlay .mark {
+    transform: translateY(-62%);
+  }
+  .murukku-splash-overlay .thread path {
+    animation: none;
+    stroke-dashoffset: 0;
   }
 }

@@ -1,35 +1,6 @@
 import type { Metadata } from 'next';
-import { Anek_Tamil, Noto_Sans_Tamil, IBM_Plex_Sans, IBM_Plex_Mono } from 'next/font/google';
 import './globals.css';
 import { Navbar } from '../components/Navbar';
-
-const anekTamil = Anek_Tamil({
-  subsets: ['tamil', 'latin'],
-  weight: ['400', '500', '600', '700', '800'],
-  variable: '--font-anek-tamil',
-  display: 'swap',
-});
-
-const notoTamil = Noto_Sans_Tamil({
-  subsets: ['tamil'],
-  weight: ['400', '500', '600', '700', '800'],
-  variable: '--font-noto-tamil',
-  display: 'swap',
-});
-
-const ibmPlexSans = IBM_Plex_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-ibm-sans',
-  display: 'swap',
-});
-
-const ibmPlexMono = IBM_Plex_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
-  variable: '--font-ibm-mono',
-  display: 'swap',
-});
 
 export const metadata: Metadata = {
   title: 'கைமணம் | Kaimanam Foods — Order-to-Audit Snack ERP',
@@ -44,8 +15,16 @@ export default function RootLayout({
   return (
     <html
       lang="ta"
-      className={`h-full bg-[#F6F4EF] ${anekTamil.variable} ${notoTamil.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable}`}
+      className="h-full bg-[#F6F4EF]"
     >
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Anek+Tamil:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700;800&display=swap"
+          rel="stylesheet"
+        />
+      </head>
       <body className="min-h-full flex flex-col antialiased text-[#1B1F2A] bg-[#F6F4EF] font-sans">
         <Navbar />
         <main className="flex-1">

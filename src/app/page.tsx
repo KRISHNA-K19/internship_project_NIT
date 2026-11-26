@@ -7,6 +7,7 @@ import { supabase, getCurrentUserProfile } from '../lib/supabaseClient';
 import { UserProfile, AppRole } from '../lib/types';
 import { SuzhalLogo } from '../components/SuzhalLogo';
 import { JourneyStrip } from '../components/JourneyStrip';
+import { MurukkuIntroSplash } from '../components/MurukkuIntroSplash';
 import { 
   ShoppingBag, 
   ShieldCheck, 
@@ -30,6 +31,7 @@ const TEST_PERSONAS: { email: string; label: string; role: AppRole; desc: string
 ];
 
 export default function HomePage() {
+  const [showIntro, setShowIntro] = useState(true);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loggingIn, setLoggingIn] = useState<string | null>(null);
   const router = useRouter();
@@ -113,7 +115,11 @@ export default function HomePage() {
   ];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-12">
+    <>
+      {showIntro && (
+        <MurukkuIntroSplash onComplete={() => setShowIntro(false)} />
+      )}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-12">
       
       {/* Suzhal Section 3.4: Two-Column Hero with Single Gold Spiral Stroke Draw */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center pt-2">
@@ -189,6 +195,14 @@ export default function HomePage() {
             >
               Auditor Trace Register
             </Link>
+            <button
+              type="button"
+              onClick={() => setShowIntro(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-3.5 bg-[#EEF2F9] hover:bg-[#D9E3F5] text-[#23386B] font-bold rounded-xl border border-[#23386B]/20 text-xs transition-colors duration-120 min-h-[48px]"
+              title="Replay Murukku Crunch Intro Animation"
+            >
+              ✨ Replay Intro
+            </button>
           </div>
         </div>
 
@@ -335,5 +349,6 @@ export default function HomePage() {
       </section>
 
     </div>
+    </>
   );
 }
