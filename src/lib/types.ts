@@ -103,7 +103,8 @@ export interface SalesOrderItem {
 export interface SalesInvoice {
   id: string;
   invoice_no: string;
-  sales_order_id: string;
+  order_id: string;
+  sales_order_id?: string;
   customer_id: string;
   invoice_date: string;
   taxable_amount_paisa: number;
@@ -127,6 +128,7 @@ export interface SalesInvoiceItem {
   id: string;
   sales_invoice_id: string;
   item_id: string;
+  hsn_code?: string;
   quantity: number;
   unit: UnitType;
   unit_price_paisa: number;

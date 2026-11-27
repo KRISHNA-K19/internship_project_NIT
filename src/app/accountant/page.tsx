@@ -6,6 +6,8 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { supabase } from '../../lib/supabaseClient';
 import { formatPaiseToRupees } from '../../lib/currency';
 import { TraceDrawer, TraceChainItem } from '../../components/TraceDrawer';
+import { InvoiceModal } from '../../components/InvoiceModal';
+import { SalesInvoice } from '../../lib/types';
 import { 
   FileSpreadsheet, 
   Download, 
@@ -21,6 +23,7 @@ import {
   FileText,
   Search,
   ExternalLink,
+  Eye,
   ArrowRight
 } from 'lucide-react';
 
@@ -28,6 +31,8 @@ type ReportTab = 'SALES' | 'PURCHASES' | 'STOCK' | 'PRODUCTION' | 'RECEIVABLES' 
 
 export default function AccountantPage() {
   const [activeTab, setActiveTab] = useState<ReportTab>('SALES');
+  const [selectedInvoice, setSelectedInvoice] = useState<SalesInvoice | null>(null);
+  const [invoiceModalOpen, setInvoiceModalOpen] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   
   // Date filters
@@ -114,6 +119,27 @@ export default function AccountantPage() {
     setLoading(false);
   }
 
+  // Open full GST Invoice Modal
+  async function openInvoiceModal(inv: any) {
+    try {
+      const { data } = await supabase
+        .from('sales_invoices')
+        .select(`
+          *,
+          customer:customers(*),
+          items:sales_invoice_items(*, item:items(*))
+        `)
+        .eq('id', inv.invoice_id)
+        .single();
+      if (data) {
+        setSelectedInvoice(data as SalesInvoice);
+        setInvoiceModalOpen(true);
+      }
+    } catch (e) {
+      console.error('Failed to load invoice modal details', e);
+    }
+  }
+
   // Open Trace Thread for an Invoice or Figure
   function openTraceForInvoice(inv: any) {
     setTraceTitle(`Invoice Provenance: ${inv.invoice_no}`);
@@ -127,8 +153,8 @@ export default function AccountantPage() {
         description: `150 Packets Murukku 200g billed to ${inv.customer_name} in Tamil Nadu (Place of Supply: 33).`,
         values: [
           { label: 'Taxable Base', value: formatPaiseToRupees(inv.taxable_amount_paisa) },
-          { label: 'CGST 6%', value: formatPaiseToRupees(inv.cgst_amount_paisa) },
-          { label: 'SGST 6%', value: formatPaiseToRupees(inv.sgst_amount_paisa) },
+          { label: 'CGST 2.5%', value: formatPaiseToRupees(inv.cgst_amount_paisa) },
+          { label: 'SGST 2.5%', value: formatPaiseToRupees(inv.sgst_amount_paisa) },
           { label: 'Invoice Total', value: formatPaiseToRupees(inv.total_amount_paisa) },
         ],
       },
@@ -419,11 +445,11 @@ export default function AccountantPage() {
                       <th>Customer & GSTIN</th>
                       <th>Place of Supply</th>
                       <th className="text-right">Taxable (₹)</th>
-                      <th className="text-right">CGST 6% (₹)</th>
-                      <th className="text-right">SGST 6% (₹)</th>
-                      <th className="text-right">IGST (₹)</th>
+                      <th className="text-right">CGST 2.5% (₹)</th>
+                      <th className="text-right">SGST 2.5% (₹)</th>
+                      <th className="text-right">IGST 5% (₹)</th>
                       <th className="text-right">Total (₹)</th>
-                      <th className="text-center">Trace Thread</th>
+                      <th className="text-center">Invoice & Trace</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E2E4E9]">
@@ -443,14 +469,23 @@ export default function AccountantPage() {
                         <td className="text-right font-mono text-[#4A5163]">{formatPaiseToRupees(inv.sgst_amount_paisa)}</td>
                         <td className="text-right font-mono text-[#4A5163]">{formatPaiseToRupees(inv.igst_amount_paisa)}</td>
                         <td className="text-right font-mono font-bold text-[#23386B]">{formatPaiseToRupees(inv.total_amount_paisa)}</td>
-                        <td className="text-center">
-                          <button
-                            onClick={() => openTraceForInvoice(inv)}
-                            className="inline-flex items-center gap-1 text-[11px] text-[#23386B] hover:underline font-bold"
-                            title="Trace figure through FIFO layers to raw purchase"
-                          >
-                            Trace <ExternalLink className="w-3 h-3 text-[#D9A21B]" />
-                          </button>
+                        <td className="text-center whitespace-nowrap">
+                          <div className="flex items-center justify-center gap-2">
+                            <button
+                              onClick={() => openInvoiceModal(inv)}
+                              className="inline-flex items-center gap-1 text-[11px] text-[#23386B] hover:text-[#1A2C56] font-bold bg-[#EEF2F9] px-2 py-0.5 rounded border border-[#23386B]/20"
+                              title="View and print GST Tax Invoice"
+                            >
+                              <Eye className="w-3 h-3 text-[#23386B]" /> View Invoice
+                            </button>
+                            <button
+                              onClick={() => openTraceForInvoice(inv)}
+                              className="inline-flex items-center gap-1 text-[11px] text-[#4A5163] hover:text-[#1B1F2A] font-bold hover:underline"
+                              title="Trace figure through FIFO layers to raw purchase"
+                            >
+                              Trace <ExternalLink className="w-3 h-3 text-[#D9A21B]" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -806,6 +841,14 @@ export default function AccountantPage() {
           figure={traceFigure}
           chain={traceChain}
         />
+
+        {/* GST Tax Invoice Viewer & Printable Modal */}
+        {invoiceModalOpen && selectedInvoice && (
+          <InvoiceModal
+            invoice={selectedInvoice}
+            onClose={() => setInvoiceModalOpen(false)}
+          />
+        )}
 
       </div>
     </RoleGuard>

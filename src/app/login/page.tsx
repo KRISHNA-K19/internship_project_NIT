@@ -145,6 +145,7 @@ export default function LoginPage() {
                 Email Address
               </label>
               <input
+                id="login-email"
                 type="email"
                 required
                 value={email}
@@ -159,6 +160,7 @@ export default function LoginPage() {
                 Password
               </label>
               <input
+                id="login-pwd"
                 type="password"
                 required
                 value={password}

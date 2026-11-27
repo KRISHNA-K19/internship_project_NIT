@@ -14,26 +14,37 @@ async function wait(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-async function loginUser(page, email, password = 'Password123!') {
-  console.log(`[LOGIN] Signing in as ${email}...`);
-  await page.goto(`${BASE_URL}/login`, { waitUntil: 'networkidle0' });
+async function loginUser(page, roleText = 'Factory Admin') {
+  console.log(`[LOGIN] Signing in as "${roleText}"...`);
+  await page.goto(`${BASE_URL}/login`, { waitUntil: 'networkidle2' });
+  await wait(1000);
   
   await page.evaluate(() => {
-    localStorage.clear();
-    sessionStorage.clear();
+    try {
+      localStorage.clear();
+      sessionStorage.clear();
+    } catch (e) {}
   });
-  await page.reload({ waitUntil: 'networkidle0' });
 
-  await page.waitForSelector('#login-email', { timeout: 10000 });
-  await page.$eval('#login-email', el => el.value = '');
-  await page.type('#login-email', email);
-  
-  await page.waitForSelector('#login-pwd', { timeout: 10000 });
-  await page.$eval('#login-pwd', el => el.value = '');
-  await page.type('#login-pwd', password);
+  await page.waitForSelector('button', { timeout: 10000 });
+  await wait(1000);
 
-  await page.click('button[type="submit"]');
-  await wait(2500);
+  const clicked = await page.evaluate((target) => {
+    const buttons = Array.from(document.querySelectorAll('button'));
+    const btn = buttons.find(b => (b.innerText || b.textContent || '').includes(target));
+    if (btn) {
+      btn.click();
+      return true;
+    }
+    return false;
+  }, roleText);
+
+  if (!clicked) {
+    throw new Error(`Could not find 1-click button for ${roleText}`);
+  }
+
+  await page.waitForFunction(() => !window.location.pathname.includes('/login'), { timeout: 10000 });
+  await wait(2000);
 }
 
 async function verifyInvoicePrint() {
@@ -51,25 +62,37 @@ async function verifyInvoicePrint() {
     const page = await browser.newPage();
     await page.setViewport({ width: 1280, height: 900 });
 
-    // Login as Admin
-    await loginUser(page, 'admin@vibevault.local');
+    // Login as Admin (redirects directly to /admin)
+    await loginUser(page, 'Factory Admin');
+    console.log('[2] Waiting for Admin dashboard hydration...');
+    await page.waitForFunction(() => document.body.innerText.includes('Retailer A') || document.body.innerText.includes('Incoming Orders'), { timeout: 15000 });
+    await wait(1500);
 
-    // Navigate to Admin dashboard
-    console.log('[2] Navigating to Admin dashboard...');
-    await page.goto(`${BASE_URL}/admin`, { waitUntil: 'networkidle0' });
-    await wait(2500);
-
-    // List all buttons on page for debugging
-    const buttons = await page.$$('button');
-    let clicked = false;
-    for (const b of buttons) {
-      const text = await page.evaluate(el => el.textContent, b);
-      if (text && text.includes('View / Print')) {
-        await b.click();
-        clicked = true;
-        break;
+    // Select Retailer A order from queue (which has the generated GST invoice)
+    console.log('[3] Selecting Retailer A order from queue...');
+    await page.waitForSelector('.cursor-pointer', { timeout: 15000 });
+    const cardFound = await page.evaluate(() => {
+      const cards = Array.from(document.querySelectorAll('.cursor-pointer'));
+      const retailerCard = cards.find(c => c.textContent && c.textContent.includes('Retailer A'));
+      if (retailerCard) {
+        retailerCard.click();
+        return true;
       }
-    }
+      return false;
+    });
+    console.log(`[3b] Retailer A card clicked: ${cardFound}`);
+    await wait(2000);
+
+    // Click "View / Print Invoice" button
+    const clicked = await page.evaluate(() => {
+      const buttons = Array.from(document.querySelectorAll('button'));
+      const btn = buttons.find(b => (b.innerText || b.textContent || '').includes('View / Print'));
+      if (btn) {
+        btn.click();
+        return true;
+      }
+      return false;
+    });
 
     if (!clicked) {
       const texts = await page.evaluate(() => Array.from(document.querySelectorAll('button')).map(b => b.textContent?.trim()));

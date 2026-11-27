@@ -72,11 +72,19 @@ export default function AdminPage() {
       .select(`
         *,
         customer:customers(*),
-        items:sales_invoice_items(*, item:items(*))
+        items:sales_invoice_items(*, item:items(*)),
+        payments:sales_payments(amount_paisa)
       `)
       .order('created_at', { ascending: false });
 
-    if (invData) setInvoices(invData as SalesInvoice[]);
+    if (invData) {
+      const mapped = (invData as any[]).map(inv => ({
+        ...inv,
+        sales_order_id: inv.order_id || inv.sales_order_id,
+        order_id: inv.order_id || inv.sales_order_id,
+      }));
+      setInvoices(mapped as SalesInvoice[]);
+    }
 
     const { data: stockData } = await supabase
       .from('view_stock_summary')
@@ -153,7 +161,7 @@ export default function AdminPage() {
   }
 
   const selectedOrder = orders.find(o => o.id === selectedOrderId) || orders[0];
-  const selectedOrderInvoice = invoices.find(i => i.sales_order_id === selectedOrder?.id);
+  const selectedOrderInvoice = invoices.find(i => (i.order_id === selectedOrder?.id || i.sales_order_id === selectedOrder?.id));
 
   return (
     <RoleGuard allowedRoles={['admin', 'owner']}>
@@ -430,7 +438,15 @@ export default function AdminPage() {
                       <div className="flex justify-between text-[#1B1F2A]">
                         <span>Payment Status:</span>
                         <span className="font-bold font-mono">
-                          {(selectedOrderInvoice as any).paid_amount_paisa ? formatPaiseToRupees((selectedOrderInvoice as any).paid_amount_paisa) : '₹4,000.00'} Received • ₹3,875.00 Outstanding
+                          {(() => {
+                            const paidPaisa = (selectedOrderInvoice as any).payments?.reduce(
+                              (acc: bigint, p: any) => acc + BigInt(p.amount_paisa || 0),
+                              0n
+                            ) ?? 0n;
+                            const totalPaisa = BigInt(selectedOrderInvoice.total_amount_paisa || 0);
+                            const outstandingPaisa = totalPaisa > paidPaisa ? totalPaisa - paidPaisa : 0n;
+                            return `${formatPaiseToRupees(paidPaisa)} Received • ${formatPaiseToRupees(outstandingPaisa)} Outstanding`;
+                          })()}
                         </span>
                       </div>
                     </div>
